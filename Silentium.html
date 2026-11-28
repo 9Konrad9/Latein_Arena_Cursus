@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Silentium - Die stille Stunde</title>
+    <script src="fehlerbanner.js"></script>
+    <script src="zoomsperre.js"></script>
     <script src="progress.js"></script>
     <link rel="stylesheet" href="theme.css">
     <style>
@@ -23,8 +25,18 @@
             padding: 0;
         }
 
+        /* Die Leiste BRICHT UM. Ohne das brauchte sie 589 px und der Koerper
+           hat "overflow: hidden" - auf einem 375er Schirm stand der
+           Pause-Knopf also von 494 bis 589, ausserhalb des Bildes, und es
+           gab nicht einmal eine Bildlaufleiste, die es verraten haette.
+           Ausgerechnet der Knopf, den nur die Lehrkraft braucht.
+           Derselbe Fehler wie in der Fusszeile des Bingos, und dieselbe
+           Loesung. Gefunden beim Messen, nachdem der Pegel aus der Leiste
+           gewandert war - der hatte die Not vorher noch um 120 px
+           verschaerft, ohne dass es jemandem aufgefallen waere. */
         .leiste {
             display: flex; align-items: center; gap: 14px;
+            flex-wrap: wrap;
             padding: 8px 14px 8px 62px;
             background: var(--putz);
             border-bottom: 2px solid var(--bronze);
@@ -36,8 +48,14 @@
             margin-right: auto;
         }
 
-        /* Die Stille-Uhr ist die wichtigste Zahl im Raum - sie muss vom letzten
-           Platz aus lesbar sein. */
+        /* Die Stille-Uhr zeigt VOLLE MINUTEN, nicht Sekunden - und das ist
+           dieselbe Regel wie beim Rekord gleich darunter: Was sich im Takt
+           bewegt, laedt zum Mitzaehlen ein. Eine Sekundenuhr auf 1,7 rem ist
+           ein Zaehlwerk, dem man beim Laufen zusieht; "3 Min" aendert sich
+           alle sechzig Sekunden einmal und sagt trotzdem, wie es steht.
+           Die Feinarbeit machen ohnehin die Gaeste: Sie kommen langsam, leise
+           und genau dann, wenn es still bleibt. Lesbar vom letzten Platz aus
+           muss die Zahl weiterhin sein. */
         .stille { font-family: var(--font-display); font-size: 1.7rem; font-weight: bold; color: var(--richtig); }
         .stille.gestoert { color: var(--falsch); }
         .restzeit { font-family: var(--font-display); font-size: 1.1rem; color: var(--ink-soft); }
@@ -53,8 +71,21 @@
         }
         .rekord strong { color: var(--richtig); }
 
-        /* Der Pegelbalken: Er zeigt, WARUM etwas passiert ist. Ohne ihn raet die
-           Klasse, was zu laut war. */
+        /* Der Pegelbalken steht auf dem Pausen- und dem Eichschirm, NICHT in
+           der laufenden Leiste.
+
+           Hier stand das Gegenteil ("er zeigt, WARUM etwas passiert ist; ohne
+           ihn raet die Klasse, was zu laut war"), und das Argument war nicht
+           falsch - es war nur das kleinere. Aus dem Unterricht gemeldet
+           (Oktober 2026): Die Klasse SPIELTE mit dem Pegel. Ein Balken, der
+           alle 0,08 Sekunden auf jedes Geraeusch ausschlaegt, ist kein
+           Hinweis, sondern ein Instrument - und wer eines vor sich hat,
+           probiert es aus.
+
+           Das "Warum" ist damit nicht verloren: Es steht jetzt im Moment der
+           Stoerung in der Meldung, statt dauernd auf dem Schirm. Und die
+           Lehrkraft, die wirklich nachsehen muss, ob die Empfindlichkeit
+           stimmt, findet den Balken dort, wo auch der Regler sitzt. */
         .pegel {
             position: relative; width: 120px; height: 12px;
             background: var(--wand-tief); border: 2px solid var(--bronze); border-radius: 7px;
@@ -66,14 +97,6 @@
 
         .szene { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
         #szene-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
-
-        /* Kurzes rotes Aufblitzen, wenn es zu laut wurde. */
-        .stoerung-blitz {
-            position: absolute; inset: 0; pointer-events: none;
-            background: radial-gradient(ellipse at center, rgba(176,48,48,0) 40%, rgba(176,48,48,0.45) 100%);
-            opacity: 0; transition: opacity 0.2s ease;
-        }
-        .stoerung-blitz.an { opacity: 1; }
 
         .meldung {
             position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
@@ -117,7 +140,12 @@
         @media (max-width: 620px) {
             .leiste h1 { font-size: 0.95rem; letter-spacing: 1px; }
             .stille { font-size: 1.35rem; }
-            .pegel { width: 80px; }
+            /* Kein .pegel hier mehr: Der Balken hing in der Leiste und musste
+               auf schmalen Schirmen Platz machen. Jetzt steht er auf dem
+               Pausen- und dem Eichschirm, beide mit einer Inline-Breite, die
+               diese Regel ohnehin ueberstimmt haette - eine tote Regel also,
+               und die ist schlimmer als gar keine: Sie sieht aus, als waere
+               die Sache geregelt. */
         }
     </style>
 </head>
@@ -126,10 +154,6 @@
 
 <div class="leiste">
     <h1>Silentium</h1>
-    <div class="pegel" title="Lautstärke im Raum">
-        <div class="pegel-fuellung" id="pegel-fuellung"></div>
-        <div class="pegel-marke" id="pegel-marke" style="left: 60%;"></div>
-    </div>
     <div class="besucherzahl" id="besucherzahl">0 Besucher</div>
     <div class="restzeit" id="restzeit">20:00</div>
     <div class="stille" id="stille">0:00</div>
@@ -139,7 +163,6 @@
 
 <div class="szene">
     <canvas id="szene-canvas"></canvas>
-    <div class="stoerung-blitz" id="blitz"></div>
     <div class="meldung" id="meldung"></div>
 
     <!-- START -->
@@ -147,12 +170,13 @@
         <h2>Silentium</h2>
         <div class="notice-box">
             <h3>📜 So läuft's</h3>
-            <p>Solange es im Raum still bleibt, kommt Besuch auf das Landgut der Cornelier — erst Sperlinge
-               und Hühner, später Seltenes. Wird es zu laut, <strong>flieht alles auf einmal</strong>, und die
-               stille Zeit beginnt von vorn.</p>
+            <p>Solange es im Raum still bleibt, kommt Besuch auf das Landgut der Cornelier — wer kommt,
+               ist jedes Mal anders: Sperling und Katze oft, Pfau und Adler selten. Wird es zu laut,
+               <strong>geht einer von ihnen wieder</strong>, und die stille Zeit beginnt von vorn.</p>
             <p style="margin-top:10px;">Was einmal da war, bleibt im <strong>Buch</strong> stehen, auch wenn die
-               Szene sich leert. Manche Gäste kommen nur mit Glück — Merkur schaut nach zehn Minuten Stille
-               vorbei, wenn er will, Iuppiter frühestens nach fünfzehn.</p>
+               Szene sich leert. Manche Gäste kommen nur mit Glück — Cerēs sieht ab dreieinhalb Minuten
+               Stille nach dem Hof, Merkur ab sechs, Iuppiter ab acht. Pēgasus zeigt sich erst nach neun
+               Minuten am Stück, und auch dann selten.</p>
         </div>
         <div class="datenschutz">
             <strong>Zum Mikrofon:</strong> Diese Seite misst nur die Lautstärke im Raum.
@@ -210,6 +234,13 @@
         </div>
         <div class="zeile" style="margin-top:-4px;">
             <span class="besucherzahl" id="schwelle-lage-2">…</span>
+        </div>
+        <!-- Der Pegel LEBT hier: Wer die Empfindlichkeit einstellt, muss
+             sehen, was der Raum gerade macht. -->
+        <div class="pegel" style="width:260px; height:14px; margin-top:4px;"
+             title="Lautstärke im Raum">
+            <div class="pegel-fuellung" id="pegel-fuellung"></div>
+            <div class="pegel-marke" id="pegel-marke" style="left: 60%;"></div>
         </div>
         <p style="max-width:460px; font-size:0.9rem; color:var(--ink-soft); line-height:1.45;">
             Der gemessene Grundpegel liegt bei <span id="grundpegel-anzeige">—</span>. Die Zahl
@@ -278,34 +309,59 @@ const REKORD = 'ludi_silentium_rekord';
    Wuerfelte man im Takt weiter, waere Merkur bei 33 % nach zehn weiteren
    Minuten praktisch sicher da - und 33 % waeren gelogen. */
 const GAESTE = [
-    { id: 'passer',   lat: 'passer',            de: 'der Sperling',        ankunft: 20, hoehe: 15,
+    { id: 'passer',   lat: 'passer',            de: 'der Sperling',        gewicht: 10, hoehe: 15,
       kultur: 'Catull hat ein ganzes Gedicht auf den Sperling seiner Geliebten geschrieben.' },
-    { id: 'felis',    lat: 'fēlēs',             de: 'die Katze',           ankunft: 60, hoehe: 35,
+    { id: 'felis',    lat: 'fēlēs',             de: 'die Katze',           gewicht: 9, hoehe: 35,
       kultur: 'Katzen kamen erst spät nach Rom - gegen Mäuse hielt man vorher Wiesel.' },
-    { id: 'gallina',  lat: 'gallīnae',          de: 'die Hühner',          ankunft: 110, hoehe: 42,
+    { id: 'gallina',  lat: 'gallīnae',          de: 'die Hühner',          gewicht: 8, hoehe: 42, mehrzahl: true,
       kultur: 'Aus dem Fressverhalten heiliger Hühner las man vor der Schlacht den Willen der Götter.' },
-    { id: 'issa',     lat: 'Issa',              de: 'die catella der Cornelier', ankunft: 160, hoehe: 32,
+    { id: 'issa',     lat: 'Issa',              de: 'die catella der Cornelier', gewicht: 8, hoehe: 32,
       kultur: 'Martial besingt eine Hündin namens Issa: „Issa ist schelmischer als Catulls Sperling."' },
-    { id: 'columba',  lat: 'columba',           de: 'die Taube',           ankunft: 220, hoehe: 28,
+    { id: 'columba',  lat: 'columba',           de: 'die Taube',           gewicht: 7, hoehe: 28,
       kultur: 'Die Taube gehört der Venus; ein Taubenpaar zieht ihren Wagen.' },
-    { id: 'lacerta',  lat: 'lacerta',           de: 'die Eidechse',        ankunft: 280, hoehe: 9, nah: true,
+    { id: 'lacerta',  lat: 'lacerta',           de: 'die Eidechse',        gewicht: 6, hoehe: 9, nah: true,
       kultur: 'An sonnenwarmen Mauern sitzt sie noch heute so wie damals.' },
-    { id: 'asinus',   lat: 'asinus',            de: 'der Esel',            ankunft: 340, hoehe: 125,
+    { id: 'asinus',   lat: 'asinus',            de: 'der Esel',            gewicht: 5, hoehe: 125,
       kultur: 'Der Esel trug auf dem Landgut, was das Pferd nicht tragen wollte.' },
-    { id: 'cornelii', lat: 'Cornēliī',          de: 'die Familie Cornelia', ankunft: 400, hoehe: 170,
-      kultur: 'Quīntus Cornēlius Prīscus, Valeria, Aulus und Cornēlia treten auf den Hof.' },
-    { id: 'pavo',     lat: 'pāvō',              de: 'der Pfau',            ankunft: 460, hoehe: 105,
+    { id: 'pavo',     lat: 'pāvō',              de: 'der Pfau',            gewicht: 3, hoehe: 105,
       kultur: 'Der Pfau ist der Vogel der Iuno; die Augen in seinem Rad stammen vom Riesen Argus.' },
-    { id: 'anseres',  lat: 'ānserēs',           de: 'die Gänse',           ankunft: 520, hoehe: 78,
+    { id: 'anseres',  lat: 'ānserēs',           de: 'die Gänse',           gewicht: 3, hoehe: 78, mehrzahl: true,
       kultur: 'Die Gänse der Iuno retteten das Kapitol - ausgerechnet, weil sie Lärm machten.' },
-    { id: 'aquila',   lat: 'aquila',            de: 'der Adler',           ankunft: 580, hoehe: 82,
+    { id: 'aquila',   lat: 'aquila',            de: 'der Adler',           gewicht: 2, hoehe: 82,
       kultur: 'Die aquila ist das Feldzeichen der Legion. Sie zu verlieren war die größte Schande.' },
-    { id: 'lupa',     lat: 'lupa',              de: 'die Wölfin',          ankunft: 480, hoehe: 85, chance: 0.5,
+    /* Die sieben Seltenen liegen zwischen 3:30 und 9:00 - und das ist im
+       Oktober 2026 deutlich nach vorn gerueckt (vorher 8 bis 18 Minuten).
+
+       DER GRUND, vom Fachlehrer gemeldet: Eine Stillarbeitsphase geht
+       selten auf zwanzig Minuten zu. Die Seltenen haengen aber an der
+       UNUNTERBROCHENEN Straehne - unter sechs Minuten am Stueck passierte
+       also gar nichts Seltenes, und Jupiter auf 15 Minuten war praktisch
+       unerreichbar. Das Problem war nicht neu: Jupiter stand von Anfang an
+       dort, und der Satz 'Merkur schaut nach zehn Minuten vorbei' im
+       Quelltext las sich wie ein Versprechen, das man nicht anfasst.
+
+       Jetzt sind die zehn Tiere nach 8:40 vollzaehlig, die Goetter liegen
+       also dazwischen: WER EINE STRAEHNE VON NEUN MINUTEN SCHAFFT, HAT ALLE
+       SIEBEN WUERFE GEHABT. Besonders bleibt Jupiter trotzdem - nicht durch
+       die Minute, sondern durch seine 20 %.
+       Erwartungswert in einer ununterbrochen stillen Phase: 2,3 von sieben.
+
+       Die vier Letzten sind im selben Zug dazugekommen (Wunsch des
+       Fachlehrers: lieber Goetter als die Lehrbuchfamilie). */
+    { id: 'ceres',    lat: 'Cerēs',             de: 'Cerēs',               ankunft: 210, hoehe: 175, chance: 0.45,
+      kultur: 'Von ihr hat das Getreide seinen Namen - in „Cerealien" steckt sie noch heute.' },
+    { id: 'lupa',     lat: 'lupa',              de: 'die Wölfin',          ankunft: 270, hoehe: 85, chance: 0.5,
       kultur: 'Die Wölfin säugte Romulus und Remus - ohne sie gäbe es Rom nicht.' },
-    { id: 'mercurius',lat: 'Mercurius',         de: 'Merkur',              ankunft: 600, hoehe: 180, chance: 0.33,
+    { id: 'faunus',   lat: 'Faunus',            de: 'Faunus',              ankunft: 315, hoehe: 165, chance: 0.4,
+      kultur: 'Wer im Wald eine Stimme hörte, die niemandem gehörte, sagte: Faunus hat gesprochen.' },
+    { id: 'mercurius',lat: 'Mercurius',         de: 'Merkur',              ankunft: 360, hoehe: 180, chance: 0.33,
       kultur: 'Der Götterbote mit den Flügelschuhen sieht im Vorbeifliegen nach dem Rechten.' },
-    { id: 'iuppiter', lat: 'Iuppiter',          de: 'Jupiter',             ankunft: 900, hoehe: 210, chance: 0.2,
-      kultur: 'Iuppiter Optimus Maximus selbst. Wer ihn sieht, hat lange geschwiegen.' }
+    { id: 'diana',    lat: 'Diāna',             de: 'Diana',               ankunft: 420, hoehe: 175, chance: 0.28,
+      kultur: 'Ihr Hain am Nemisee hatte einen Priester, der sein Amt im Zweikampf gewann.' },
+    { id: 'iuppiter', lat: 'Iuppiter',          de: 'Jupiter',             ankunft: 480, hoehe: 210, chance: 0.2,
+      kultur: 'Iuppiter Optimus Maximus selbst. Wer ihn sieht, hat lange geschwiegen.' },
+    { id: 'pegasus',  lat: 'Pēgasus',           de: 'Pegasus',             ankunft: 540, hoehe: 220, chance: 0.12,
+      kultur: 'Wo sein Huf den Berg traf, entsprang die Quelle der Musen.' }
 ];
 
 /* Wer ein Bild hat, bekommt es; alle anderen einen Platzhalter mit Namen.
@@ -313,10 +369,12 @@ const GAESTE = [
    im Profil zeichnen lassen. Menschen und Goetter kommen spaeter: Die
    Cornelier muessen zur Familie im Lehrbuch passen, und das schafft kein
    Generator nebenbei. */
-/* Der Szenen-Hintergrund. 1200x805, 51 KB - als JPEG, nicht als PNG:
+/* Der Szenen-Hintergrund. 1200x805, 89 KB - als JPEG, nicht als PNG:
    Flache Illustrationen komprimieren so hervorragend (die Quelle hatte
-   2 MB). Genau an dieser Regel ist der Circus vorbeigelaufen, dessen
-   background.png 1,27 MB wiegt. */
+   2 MB). Genau an dieser Regel waren Circus und IssaJump vorbeigelaufen,
+   deren Hintergruende als PNG 1,27 MB und 834 KB wogen, OHNE einen
+   einzigen durchsichtigen Bildpunkt zu enthalten. Beide sind seit
+   Oktober 2026 ebenfalls JPEG (164 und 62 KB). */
 const HINTERGRUND = 'assets/silentium/villa-rustica.jpg';
 
 /* ---------- Tiefe ----------
@@ -376,6 +434,37 @@ function groessenFaktor(gast) {
     return GROESSE_BEI_1_M * Math.pow(cm / 100, GROESSE_STAUCHUNG);
 }
 
+/* Das waagerechte Gegenstueck zu sichtbareWiese() - und es hat gefehlt.
+
+   Der Hintergrund wird formatfuellend gezeichnet. Auf BREITEN Schirmen
+   faellt oben und unten etwas weg, und dagegen gibt es sichtbareWiese()
+   seit September 2026. Auf HOHEN, schmalen Schirmen faellt dasselbe links
+   und rechts weg - nur suchte platzSuchen() sein x weiterhin im ganzen
+   RAHMEN statt im sichtbaren Teil.
+
+   Gemessen ueber 150 echte Laeufe je Format: Auf dem iPad im Hochformat
+   (820x900) ragten 20,2 % der Gaeste seitlich aus dem Bild, im schlimmsten
+   Fall um 321 Bildpunkte - jeder fuenfte Gast also halb oder ganz weg.
+   Quer war nie etwas betroffen, deshalb ist es nie aufgefallen: Der Beamer
+   und das iPad im Querformat liegen bei 0,0 %.
+   Der alte Test hat nur die TIEFE geprueft ("alle zwischen 0.52 und 0.94"),
+   nie die Breite.
+
+   Die Verengung nach hinten (enge) bleibt davon unberuehrt: Sie gehoert zum
+   GELAENDE - links das Landgut, rechts die Trockenmauer - und steht im
+   Rahmen, nicht auf dem Schirm. Beides wird geschnitten, nicht ersetzt. */
+function sichtbareBreite() {
+    let links = 0, rechts = 1;
+    if (bildRahmen && bildRahmen.w > 0) {
+        const rand = 0.02;   // niemand klebt genau an der Kante
+        links = Math.max(0, (0 - bildRahmen.x) / bildRahmen.w + rand);
+        rechts = Math.min(1, (canvas.width - bildRahmen.x) / bildRahmen.w - rand);
+        // Notausgang wie bei der Tiefe: lieber die ganze Breite als gar keine.
+        if (rechts - links < 0.08) { links = 0; rechts = 1; }
+    }
+    return { links: links, rechts: rechts };
+}
+
 function sichtbareWiese() {
     let hinten = WIESE_HINTEN, vorn = WIESE_VORN;
     if (bildRahmen && bildRahmen.h > 0) {
@@ -402,7 +491,21 @@ const BILDER = {
     pavo:    'assets/silentium/pavo.png',
     anseres: 'assets/silentium/anseres.png',
     aquila:  'assets/silentium/aquila.png',
-    lupa:    'assets/silentium/lupa.png'
+    lupa:    'assets/silentium/lupa.png',
+    mercurius: 'assets/silentium/mercurius.png',
+    iuppiter:  'assets/silentium/iuppiter.png',
+    ceres:     'assets/silentium/ceres.png',
+    faunus:    'assets/silentium/faunus.png',
+    diana:     'assets/silentium/diana.png',
+    /* Pegasus liegt quer und wurde deshalb auf 240 statt 160 Bildpunkte
+       Breite gebracht: Gezeichnet wird nach HOEHE, und bei 158 Punkten
+       waere er am Beamer (bis 186 hoch) hochskaliert worden. */
+    pegasus:   'assets/silentium/pegasus.png'
+    /* Seit Oktober 2026 hat jeder Gast ein Bild. Das Pergamentplaettchen
+       bleibt als Ersatz im Code - wer einen Gast ergaenzt, traegt ihn hier
+       ein, und bis dahin erscheint er als Plaettchen. Eine FALSCHE Kennung
+       faellt dadurch nicht auf; test-silentium.js prueft sie deshalb gegen
+       die Gaesteliste. */
 };
 
 /* ---------- Zustand ---------- */
@@ -505,11 +608,15 @@ function zeichneBuch(ziel, nurNeue) {
         } else {
             // Kein Name, keine Silhouette: Was noch nicht da war, bleibt eine
             // Leerstelle - sonst ist die Ueberraschung vorweggenommen.
-            // 'etwa', weil die Ankunft der sicheren Gäste um ein Viertel streut.
-            // Die seltenen behalten ihre Minute - dort steht sie deshalb genau.
-            karte.innerHTML = '<span class="lat">?</span><span class="kultur">noch nicht dagewesen · ab ' +
-                (g.chance ? '' : 'etwa ') + Math.round(g.ankunft / 60) + ' Min' +
-                (g.chance ? ', mit Glück' : '') + '</span>';
+            // Die Seltenen behalten ihre Minute, die steht deshalb genau da.
+            // Ein sicherer Gast hat seit dem Pool KEINE eigene Minute mehr -
+            // er kann beim ersten Platz kommen oder beim elften. Statt einer
+            // Zahl, die nicht mehr stimmt, steht dort, wie oft er kommt.
+            const hinweis = g.chance
+                ? 'ab ' + Math.round(g.ankunft / 60) + ' Min, mit Glück'
+                : 'kommt ' + haeufigkeitswort(g.gewicht);
+            karte.innerHTML = '<span class="lat">?</span><span class="kultur">noch nicht dagewesen · ' +
+                hinweis + '</span>';
         }
         gitter.appendChild(karte);
     });
@@ -600,7 +707,7 @@ function starten() {
     empfindlichkeit = parseInt(document.getElementById('schwelle-regler').value, 10);
     restSekunden = dauerMinuten * 60;
     stilleSeit = 0; besteStraehne = 0; anwesend = []; gewuerfelt = new Set();
-    ankuenfteWuerfeln();
+    ankuenfteWuerfeln();   // setzt auch warteschlange und naechsterPlatz zurueck
     neuImBuch = []; stoerpause = 0; pausiert = false;
 
     document.getElementById('start-overlay').style.display = 'none';
@@ -617,11 +724,17 @@ function schleife(jetzt) {
     const dt = Math.min(0.25, (jetzt - letzterTick) / 1000);
     letzterTick = jetzt;
 
-    if (!pausiert) {
-        const pegel = geglaetteterPegel();
-        const schwelle = grundpegel + empfindlichkeit;
-        pegelBalken(pegel, schwelle);
+    /* Gemessen und angezeigt wird AUCH in der Pause - nur Folgen hat es dann
+       keine. Vorher uebersprang die Pause den ganzen Block, und damit stand
+       der Balken still. Solange er in der Leiste hing, fiel das niemandem
+       auf; jetzt sitzt er auf dem Pausenschirm neben dem Regler, und ein
+       toter Balken waere dort schlimmer als gar keiner - die Lehrkraft
+       stellte die Empfindlichkeit gegen ein eingefrorenes Bild ein. */
+    const pegel = geglaetteterPegel();
+    const schwelle = grundpegel + empfindlichkeit;
+    pegelBalken(pegel, schwelle);
 
+    if (!pausiert) {
         if (pegel > schwelle) stoerung();
         else {
             if (stoerpause > 0) stoerpause -= dt;
@@ -641,15 +754,39 @@ function schleife(jetzt) {
     requestAnimationFrame(schleife);
 }
 
+/* Zu laut: Die Straehne faellt auf null, und EIN Gast geht - ein zufaelliger.
+
+   Vorher floh alles auf einmal, mit rotem Aufblitzen ueber das ganze Bild.
+   Aus dem Unterricht gemeldet (Oktober 2026): Die Klasse nahm das Werkzeug
+   nicht ernst, und zwar aus zwei Gruenden, die beide hier sassen.
+
+   LAUTWERDEN LOHNTE SICH. Das Aufblitzen und die auf einen Schlag leere
+   Wiese waren das groesste Ereignis des Spiels - also ein Erfolgserlebnis
+   fuer den, der es ausgeloest hat. Ein Werkzeug, das die Stoerung feiert,
+   arbeitet gegen sich selbst.
+
+   UND ES GAB DEN ZUSTAND "NICHTS MEHR ZU VERLIEREN". Auf einer leeren Wiese
+   kostet Laerm nichts, und bis der erste Gast wiederkommt, dauert es.
+
+   Teuer bleibt es trotzdem, auch ohne Auftritt: Neue Gaeste haengen an der
+   Straehne (pruefeAnkunft vergleicht gegen stilleSeit), nach einer Stoerung
+   kommt also erst einmal minutenlang niemand nach. Bei anhaltendem Laerm
+   leert sich die Wiese weiter von selbst - nur eben still.
+
+   Es trifft einen ZUFAELLIGEN, nicht den zuletzt gekommenen: So kann es auch
+   Merkur oder die Woelfin erwischen. Wer geht, weiss vorher niemand, und das
+   ist der Einsatz. Einen seltenen Gast trifft es endgueltig - er wurde
+   bereits ausgewuerfelt (gewuerfelt), und daran wird nicht geruettelt: Das
+   ist die Regel, an der die Wahrscheinlichkeiten haengen. */
 function stoerung() {
     if (anwesend.length === 0 && stilleSeit < 1) { stilleSeit = 0; return; }
     if (anwesend.length) {
-        const blitz = document.getElementById('blitz');
-        blitz.classList.add('an');
-        setTimeout(() => blitz.classList.remove('an'), 260);
-        zeigeMeldung('Zu laut — alles ist geflohen.');
+        const fort = anwesend.splice(
+            Math.floor(Math.random() * anwesend.length), 1)[0].gast;
+        stelltSichWiederAn(fort);
+        zeigeMeldung('Zu laut — ' + fort.de +
+                     (fort.mehrzahl ? ' sind fort.' : ' ist fort.'));
     }
-    anwesend = [];
     stilleSeit = 0;
     // Kurze Ruhepause, sonst flackert die Szene bei jedem Stuhlruecken.
     stoerpause = 10;
@@ -671,40 +808,111 @@ function stoerung() {
 
    Gewuerfelt wird EINMAL je Durchgang, beim Start. Wuerfelte man im Takt
    weiter, waere die Schwelle eines Gastes keine Schwelle mehr, sondern ein
-   Zittern um sie herum - derselbe Fehler wie beim Wuerfel der Seltenen. */
+   Zittern um sie herum - derselbe Fehler wie beim Wuerfel der Seltenen.
+
+   ZEIT UND GAST SIND GETRENNT (Oktober 2026, gewuenscht vom Fachlehrer).
+   Vorher trug jeder Gast seine eigene Minute, und die Streuung verschob nur
+   Nachbarn gegeneinander. Gemessen ueber 500 Durchgaenge war das viel zu
+   wenig: Platz 1 war zu 100 % der Sperling, Platz 2 zu 100 % die Katze,
+   Platz 3 zu 98 % die Huehner - fuer die ersten DREI gab es ganze ZWEI
+   verschiedene Reihenfolgen. Und weil eine Klasse in fuenf Minuten
+   ununterbrochener Stille im Schnitt 5,9 Gaeste sieht, ist genau dieser
+   festliegende Anfang der Teil, den sie ueberhaupt erlebt.
+   (Der alte Test sagte "in 85-91 % der Durchgaenge tauschen benachbarte
+   Gaeste die Reihenfolge" - wahr, und trotzdem nichtssagend: Getauscht wurde
+   weit hinten, wo im Unterricht kaum jemand hinkommt.)
+
+   Jetzt steht die LEITER fest - wann jemand kommt - und WER kommt, wird
+   gewichtet gezogen. Die Leiter sind genau die frueheren elf Zeiten, der
+   Takt der Ankuenfte aendert sich also nicht. Gestreut wird weiterhin, denn
+   sonst wuerde die Stunde wieder zur Stoppuhr: Man wuesste zwar nicht mehr
+   WER, aber dass ueberhaupt jemand kommt.
+
+   Die Gewichte laufen gegenlaeufig zur frueheren Leiter: Was der alte
+   Fahrplan hinten hatte, ist jetzt selten. Damit bleibt die Steigerung
+   erhalten, nur statistisch statt fest - der Adler kommt in rund 3 % der
+   Durchgaenge zuerst, und das ist dann eine Ueberraschung und nicht die
+   Regel. Weil von elf Plaetzen im Unterricht selten mehr als sechs erreicht
+   werden, entscheidet der Zug wirklich, WELCHE Tiere kommen. */
 const ANKUNFT_STREUUNG = 0.25;
-let ankunftHeute = {};
+/* Zehn Plaetze fuer zehn sichere Gaeste. Es waren elf - die Familie
+   Cornelia ist im Oktober 2026 herausgefallen (sie begleitet das Lehrbuch
+   nicht mehr lange, Entscheidung des Fachlehrers). Weggefallen ist der
+   LETZTE Platz: Damit sind die Tiere etwas frueher vollzaehlig, und die
+   spaeten Minuten gehoeren den Goettern. */
+const ANKUNFT_LEITER = [20, 60, 110, 160, 220, 280, 340, 400, 460, 520];
+let ankunftHeute = {};      // nur noch fuer die Seltenen
+let leiterHeute = [];       // die gestreuten Zeiten
+let warteschlange = [];     // sichere Gaeste, die noch kommen - in gezogener Reihenfolge
+let naechsterPlatz = 0;     // wie weit die Leiter abgearbeitet ist
+
+/* Gewichtet ziehen, ohne Zuruecklegen. */
+function gewichtetZiehen(pool) {
+    const rest = pool.slice(), raus = [];
+    while (rest.length) {
+        let w = Math.random() * rest.reduce((sum, g) => sum + g.gewicht, 0);
+        let i = 0;
+        while (i < rest.length - 1 && (w -= rest[i].gewicht) > 0) i++;
+        raus.push(rest.splice(i, 1)[0]);
+    }
+    return raus;
+}
 
 function ankuenfteWuerfeln() {
     ankunftHeute = {};
     GAESTE.forEach(g => {
-        if (g.chance !== undefined) { ankunftHeute[g.id] = g.ankunft; return; }
-        const streu = 1 + (Math.random() * 2 - 1) * ANKUNFT_STREUUNG;
-        ankunftHeute[g.id] = Math.round(g.ankunft * streu);
+        if (g.chance !== undefined) ankunftHeute[g.id] = g.ankunft;
     });
+    leiterHeute = ANKUNFT_LEITER.map(t =>
+        Math.round(t * (1 + (Math.random() * 2 - 1) * ANKUNFT_STREUUNG)));
+    warteschlange = gewichtetZiehen(GAESTE.filter(g => g.chance === undefined));
+    naechsterPlatz = 0;
 }
 
 function ankunftVon(gast) {
     return ankunftHeute[gast.id] !== undefined ? ankunftHeute[gast.id] : gast.ankunft;
 }
 
+/* Wer bei einer Stoerung geht, stellt sich wieder an - aber nicht unbedingt
+   vorn. Ohne das koennte sich die Wiese nur noch leeren, und eine Klasse,
+   die frueh laut war und sich dann faengt, haette nichts davon. Genau diese
+   Verbesserung soll das Werkzeug aber belohnen.
+   Die Seltenen kommen NICHT zurueck: Fuer sie wurde bereits gewuerfelt, und
+   an dieser Regel haengen ihre Prozentzahlen. */
+function stelltSichWiederAn(gast) {
+    if (gast.chance !== undefined) return;
+    warteschlange.splice(Math.floor(Math.random() * (warteschlange.length + 1)), 0, gast);
+}
+
 function pruefeAnkunft() {
     const daIds = new Set(anwesend.map(a => a.gast.id));
-    // Nach der HEUTIGEN Zeit durchgehen, nicht nach der Listenreihenfolge:
-    // Sonst laege die Reihenfolge trotz Streuung wieder fest.
-    const reihe = GAESTE.slice().sort((a, b) => ankunftVon(a) - ankunftVon(b));
-    for (const g of reihe) {
+
+    /* Erst die Leiter. naechsterPlatz zaehlt nur vorwaerts - nach einer
+       Stoerung dauert es also laenger bis zum naechsten Gast, je weiter die
+       Stunde schon war. Das ist gewollt: Wer mehr hat, riskiert mehr.
+       Ueber die Leiter hinaus (moeglich, wenn jemand ging und wiederkam)
+       gilt der letzte Abstand weiter. */
+    const naechster = warteschlange.find(g => !daIds.has(g.id));
+    if (naechster) {
+        const wann = leiterHeute[Math.min(naechsterPlatz, leiterHeute.length - 1)];
+        if (stilleSeit >= wann) {
+            warteschlange.splice(warteschlange.indexOf(naechster), 1);
+            naechsterPlatz++;
+            eintreten(naechster);
+            return;   // hoechstens einer je Bild
+        }
+    }
+
+    /* Dann die Seltenen, unveraendert: eigene Minute, genau ein Wurf. */
+    for (const g of GAESTE) {
+        if (g.chance === undefined) continue;
         if (daIds.has(g.id)) continue;
         if (stilleSeit < ankunftVon(g)) continue;
-
-        if (g.chance !== undefined) {
-            // GENAU EINMAL wuerfeln, beim Erreichen der Minute.
-            if (gewuerfelt.has(g.id)) continue;
-            gewuerfelt.add(g.id);
-            if (Math.random() > g.chance) continue;
-        }
+        if (gewuerfelt.has(g.id)) continue;
+        gewuerfelt.add(g.id);
+        if (Math.random() > g.chance) continue;
         eintreten(g);
-        return;   // hoechstens einer je Bild
+        return;
     }
 }
 
@@ -721,10 +929,20 @@ function pruefeAnkunft() {
    Luecke genommen. Gemessen wird in BILDPUNKTEN und von Rand zu Rand: Zwei
    Sperlinge duerfen naeher beieinander stehen als zwei Esel, und dieselbe
    Luecke im Bild ist vorn weniger Weg als hinten. */
-const PLATZ_VORSCHLAEGE = 14;
+/* 60, nicht mehr 14. Die Gaesteliste ist im Oktober 2026 von 14 auf 17
+   gewachsen, und die vier neuen sind GOETTER: Sie kommen zuletzt und sind
+   die groessten. Bis sie eintreffen, haben die kleinen Tiere die Wiese
+   belegt - genau der Fall, in dem platzSuchen() keinen Platz mehr findet.
+   Gemessen in der echten Ankunftsreihenfolge ueber 300 Durchgaenge:
+   mit 14 Vorschlaegen ueberschneidet sich in 2,3 % der Wiesen ein Paar,
+   mit 60 in keiner einzigen. Die engste Luecke steigt von 35 auf 50 px.
+   Gekostet hat das 2,4 ms - je STUNDE, nicht je Bild: platzSuchen() laeuft
+   einmal pro Ankunft, also rund dreizehnmal in zwanzig Minuten. */
+const PLATZ_VORSCHLAEGE = 60;
 
 function platzSuchen(gast) {
     const w = sichtbareWiese();
+    const b = sichtbareBreite();
     const hinten = gast.nah ? (w.hinten + w.vorn) / 2 : w.hinten;
     const R = bildRahmen || { w: canvas.width, h: canvas.height };
     // Gezeichnete Hoehe, ohne das Bild zu brauchen - als Mass fuer den Platzbedarf.
@@ -738,7 +956,22 @@ function platzSuchen(gast) {
            den Zypressen (ab etwa 0,74). Ganz hinten bleibt also nur die Mitte,
            vorn ist die volle Breite frei. */
         const enge = 0.05 + 0.30 * (1 - (y - WIESE_HINTEN) / (WIESE_VORN - WIESE_HINTEN));
-        const x = enge + Math.random() * (1 - 2 * enge);
+        /* Drei Einschraenkungen, und alle gelten: die Verengung durch das
+           GELAENDE (enge, im Rahmen), der sichtbare AUSSCHNITT (auf hohen
+           Schirmen faellt links und rechts etwas weg) und die HALBE BREITE
+           der Figur selbst - x ist ihre Mitte, nicht ihr Rand.
+           Ohne das Letzte blieben 3 % der Gaeste teilweise draussen: Der
+           Mittelpunkt lag brav im Bild, die Figur ragte trotzdem hinaus.
+           Gerechnet wird mit der GEDECKELTEN Breite (R.h * 0,16), also der
+           groesstmoeglichen - platzSuchen() kennt das Bild nicht. */
+        const halbe = (R.h * 0.16 * groessenFaktor(gast) * tiefenFaktor(y) / 2) / R.w;
+        let vonX = Math.max(enge, b.links + halbe);
+        let bisX = Math.min(1 - enge, b.rechts - halbe);
+        if (bisX - vonX < 0.04) {
+            // Notausgang: lieber mittig als gar nicht platziert.
+            vonX = bisX = (b.links + b.rechts) / 2;
+        }
+        const x = vonX + Math.random() * (bisX - vonX);
 
         let luecke = Infinity;
         const meine = spanne(gast, y);
@@ -798,7 +1031,8 @@ function mmss(s) {
 }
 
 function anzeigeAuffrischen() {
-    document.getElementById('stille').innerText = mmss(stilleSeit);
+    document.getElementById('stille').innerText =
+        Math.floor(Math.max(0, stilleSeit) / 60) + ' Min';
     document.getElementById('restzeit').innerText = mmss(restSekunden);
     document.getElementById('besucherzahl').innerText =
         anwesend.length + (anwesend.length === 1 ? ' Besucher' : ' Besucher');
@@ -961,14 +1195,27 @@ function beenden() {
 }
 
 /* ---------- Bedienung ---------- */
+/* Drei Baender statt einer Zahl: "Gewicht 7 von 64" sagt einer Klasse
+   nichts, "kommt oft" schon. */
+function haeufigkeitswort(gewicht) {
+    if (gewicht >= 8) return 'oft';
+    if (gewicht >= 5) return 'manchmal';
+    return 'selten';
+}
+
 function erreichbarText() {
     const min = parseInt(document.getElementById('timer-regler').value, 10);
     // Mit dem spaetestmoeglichen Zeitpunkt rechnen: Die Zusage muss auch dann
-    // stimmen, wenn der Wuerfel einen Gast ans obere Ende schiebt.
-    const spaetestens = g => g.chance !== undefined ? g.ankunft : g.ankunft * (1 + ANKUNFT_STREUUNG);
-    const wie = GAESTE.filter(g => spaetestens(g) <= min * 60).length;
+    // stimmen, wenn der Wuerfel einen Platz ans obere Ende schiebt.
+    // Gezaehlt werden PLAETZE, nicht Gaeste: Seit dem Pool hat kein sicherer
+    // Gast mehr seine eigene Minute - erreichbar ist jeder von ihnen, die
+    // Frage ist nur, wie viele in die Stunde passen. "bis zu" deshalb, weil
+    // auch die Seltenen dabei sind, die erst gewuerfelt werden muessen.
+    const plaetze = ANKUNFT_LEITER.filter(t => t * (1 + ANKUNFT_STREUUNG) <= min * 60).length;
+    const selten = GAESTE.filter(g => g.chance !== undefined && g.ankunft <= min * 60).length;
     document.getElementById('erreichbar').innerText =
-        'Bei ' + min + ' Minuten sind ' + wie + ' von ' + GAESTE.length + ' Gästen überhaupt erreichbar.';
+        'Bei ' + min + ' Minuten können bis zu ' + (plaetze + selten) +
+        ' von ' + GAESTE.length + ' Gästen kommen.';
 }
 
 function schwelleZeigen() {

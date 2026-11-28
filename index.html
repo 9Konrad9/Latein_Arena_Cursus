@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Lūdī Rōmānī - Lernspiele</title>
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
     <link rel="stylesheet" href="theme.css">
@@ -163,43 +164,6 @@
             text-align: center;
         }
 
-        .play-btn {
-            background-color: var(--pompeji);
-            color: var(--marmor);
-            text-decoration: none;
-            font-family: var(--font-display);
-            font-weight: bold;
-            font-size: 0.95rem;
-            padding: 10px;
-            border-radius: 6px;
-            text-align: center;
-            text-transform: uppercase;
-            border: 2px solid #6d1f1f;
-            transition: background 0.2s;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        /* Gesperrt: Das Spiel braucht Grammatik, die der Wortschatz noch nicht abdeckt. */
-        .game-card.gesperrt {
-            opacity: 0.6;
-            border-style: dashed;
-            filter: grayscale(0.7);
-        }
-
-        .game-card.gesperrt:hover { transform: none; box-shadow: var(--schatten); }
-
-        .play-btn.gesperrt {
-            background: #9a9186;
-            color: #e8e2d6;
-            cursor: not-allowed;
-            pointer-events: none;
-            box-shadow: none;
-        }
-
-        .play-btn:hover { filter: brightness(1.14); }
-        .play-btn:active { transform: translateY(1px); }
-
         .progress-badge {
             font-size: 0.8rem;
             text-align: center;
@@ -234,6 +198,19 @@
 
         /* Die Säulen am Seitenrand stehen jetzt in theme.css - sie hängen auf
            jeder Spielseite im selben Markup. */
+
+        /* CURSUS - gesperrt: Das Spiel braucht Grammatik, die die Klasse oder der
+           Wortschatz noch nicht hergibt. Die Karte bleibt stehen, damit man sieht,
+           was noch kommt. */
+        .game-card.gesperrt { opacity: 0.6; border-style: dashed; filter: grayscale(0.7); }
+        .game-card.gesperrt:hover { transform: none; box-shadow: var(--schatten); }
+        .play-btn.gesperrt {
+            background: #9a9186;
+            color: #e8e2d6;
+            cursor: not-allowed;
+            pointer-events: none;
+            box-shadow: none;
+        }
     </style>
 </head>
 <body>
@@ -251,17 +228,25 @@
     <div class="header-section">
         <h1>Lūdī Rōmānī</h1>
         <div class="subtitle">Wähle deine Trainingsarena</div>
+        <!-- Name und Titel (November 2026). Leer, bis progress.js geantwortet
+             hat - und leer bleibt die Zeile auch, wenn die Datei noch aus dem
+             Zwischenspeicher kommt und die Funktion fehlt. -->
+        <div class="subtitle" id="profil-zeile"></div>
     </div>
 
     <div class="trenner" style="max-width: 1000px;" aria-hidden="true"></div>
 
+    <!-- HIER STAND DIE VOKABELZEIT (Oktober bis November 2026): ein Rahmen um
+         mehrere Spiele, zehn Minuten am Stück. Sie hat sich im Unterricht
+         nicht bewährt und ist samt Lernzeit.html, lernzeit.js und der Trophäe
+         „Stammgast" wieder heraus. Begründung im Projektbuch. -->
     <div style="width: 100%; max-width: 1000px; margin-bottom: 10px;">
         <div class="game-card" style="border-top-color: var(--gold); background: linear-gradient(135deg, #f9f1dc, #efe1bd);">
             <div class="game-icon">🏆</div>
             <div class="game-title">Trophäensammlung</div>
             <div class="game-focus">Deine Erfolge auf einen Blick</div>
             <div class="game-desc">
-                Serien, Meisterschaft, Fleiß und formen-spezifische Erfolge - in Bronze, Silber, Gold und Diamant.
+                Serien, Meisterschaft, Fleiß und formen-spezifische Erfolge — von Bronze bis zum Triumphus, dazu die Ehrentitel.
             </div>
             <div class="progress-badge" id="achievements-summary">Lade...</div>
             <a href="Achievements.html" class="play-btn">Trophäen ansehen</a>
@@ -320,6 +305,16 @@
                 <a href="IssaJump.html" class="play-btn">Losspringen</a>
             </div>
 
+            <!-- Kein Fortschrittsband, wie bei allen Spielen zu zweit: Das
+                 Duell zählt zwei Spielerleben, keine richtigen Antworten - es
+                 hat gar keine Lernquote, die hier stehen könnte. Das Band war
+                 trotzdem da und zeigte dauerhaft „Noch nicht gespielt", weil
+                 Duell.html nie saveGameResult() aufruft. Gefunden beim Bauen
+                 der neuen Trophäenstufen (November 2026).
+                 Seitdem ruft es markiereGespielt('duell') - das ist etwas
+                 anderes: ein Vermerk DASS gespielt wurde, für „Weitgereist",
+                 ohne Lernquote (maxScore bleibt null). Das Band bleibt
+                 deshalb weg. -->
             <div class="game-card" data-game="duell">
                 <div class="game-icon">⚔️</div>
                 <div class="game-title">Gladiatoren-Duell</div>
@@ -327,9 +322,9 @@
                 <div class="game-desc">
                     1-gegen-1 am iPad. Bedeutung, Grundform und Wortklasse - wer schneller und sicherer antwortet, gewinnt den Kampf!
                 </div>
-                <div class="progress-badge"></div>
                 <a href="Duell.html" class="play-btn">Duell starten</a>
             </div>
+
 
             <!-- Kein Einzelspiel: läuft am Beamer, gespielt wird im Klassenraum
                  mit echten Fliegenklatschen. Deshalb auch kein Fortschrittsband. -->
@@ -343,6 +338,37 @@
                     Deutsch auf dem Brett.
                 </div>
                 <a href="Fliegenklatsche.html" class="play-btn">Brett aufbauen</a>
+            </div>
+
+            <!-- Das ruhige Gegenstück zur Fliegenklatsche: zu zweit an einem
+                 Gerät statt zwei Teams am Beamer. Kein Fortschrittsband, weil
+                 ein Fehlgriff meist heißt "ich habe vergessen, wo die Karte
+                 lag" - und weil am selben Gerät zwei spielen. -->
+            <div class="game-card" data-game="memory">
+                <div class="game-icon">🃏</div>
+                <div class="game-title">Memoria</div>
+                <div class="game-focus">Schwerpunkt: Wortschatz, zu zweit an einem Gerät</div>
+                <div class="game-desc">
+                    Verdeckte Karten, Latein und Deutsch. Wer ein Paar aufdeckt, darf
+                    noch einmal. Wahlweise 16 oder 24 Karten.
+                </div>
+                <a href="Memory.html" class="play-btn">Karten mischen</a>
+            </div>
+
+            <!-- Das einzige Spiel, bei dem die ganze Klasse GLEICHZEITIG am eigenen
+                 Gerät spielt - und es braucht trotzdem keinen Server: Abgestimmt
+                 werden muss nur die Lektionsspanne. Kein Fortschrittsband, weil das
+                 Gerät nicht prüfen kann, ob ein Kreuz richtig gesetzt war. -->
+            <div class="game-card" data-game="bingo">
+                <div class="game-icon">🎲</div>
+                <div class="game-title">Vokabel-Bingo</div>
+                <div class="game-focus">Schwerpunkt: ganze Klasse, jedes Gerät eine Karte</div>
+                <div class="game-desc">
+                    Jedes iPad erzeugt sich eine eigene 4×4-Karte mit Bedeutungen, die
+                    Lehrkraft ruft vom Beamer die lateinischen Wörter auf. Vier in einer
+                    Reihe — Bingo!
+                </div>
+                <a href="Bingo.html" class="play-btn">Karten austeilen</a>
             </div>
 
             <!-- Ein Gerät, das herumgereicht wird: Die Leistung gehört der
@@ -371,6 +397,17 @@
         <img class="pillar-kapitell" src="assets/ui/kapitell.png" alt="" aria-hidden="true">
 
         <div class="games-grid">
+
+            <div class="game-card" data-game="scrinium">
+                <div class="game-icon">📜</div>
+                <div class="game-title">Scrīnium</div>
+                <div class="game-focus">Schwerpunkt: Kasusformen erkennen</div>
+                <div class="game-desc">
+                    Im Archiv stapeln sich die Schriftrollen. Räum jede Form in das Fach ihres Kasus – und denk daran, dass manche in zwei Fächer passen. Wird das Pult voll, ist Schluss.
+                </div>
+                <div class="progress-badge"></div>
+                <a href="Scrinium.html" class="play-btn">Ins Archiv</a>
+            </div>
 
             <div class="game-card" data-game="kastell">
                 <div class="game-icon">🏰</div>
@@ -413,7 +450,6 @@
                 <div class="game-title">Pronomina!</div>
                 <div class="game-focus">Schwerpunkt: Possessiv- & Personalpronomina</div>
                 <div class="game-desc">
-                    <strong style="color:#a33;">Noch Pontes-Inhalte, für Cursus nicht angepasst.</strong><br>
                     Zwei Modi: Löse Besitz-Fälle (suus vs. eius/eōrum) oder bestimme Personalpronomina als Subjekt oder Objekt.
                 </div>
                 <div class="progress-badge"></div>
@@ -445,9 +481,9 @@
             <div class="game-card" data-game="arcus">
                 <div class="game-icon">🏛️</div>
                 <div class="game-title">Arcus</div>
-                <div class="game-focus">Schwerpunkt: AcI (ab Lektion 9)</div>
+                <div class="game-focus">Schwerpunkt: satzwertige Konstruktionen (ab Lektion 9)</div>
                 <div class="game-desc">
-                    Der AcI trägt sich selbst wie ein römischer Bogen. Finde seine beiden Pfeiler – den Subjektsakkusativ und den Infinitiv – und ab Lektion 14 den Schlussstein: gleichzeitig oder vorzeitig?
+                    Eine satzwertige Konstruktion trägt sich selbst wie ein römischer Bogen: zwei Pfeiler, dann der Schlussstein. Vier Modi – AcI ab L8, Participium coniunctum ab L18, Ablativus absolutus ab L22, und gemischt: Welches von beiden steht da?
                 </div>
                 <div class="progress-badge"></div>
                 <a href="Arcus.html" class="play-btn">Bogen bauen</a>
@@ -482,15 +518,49 @@
     </section>
 
     <script>
+        /* Name und Titel oben anzeigen. Der Name kommt aus einem
+           Eingabefeld auf der Trophaeenseite und wird deshalb NIE als HTML
+           eingesetzt, sondern nur ueber textContent - sonst liefe ein
+           eingetipptes <img onerror=...> hier los. Die Pruefung auf
+           getTitel faengt den Fall ab, dass diese Seite schon neu ist und
+           progress.js noch aus dem Zwischenspeicher kommt.
+
+           GEPRUEFT WIRD MIT `typeof LudiProgress`, NICHT mit
+           `window.LudiProgress`. progress.js deklariert ein top-level
+           `const` - so ein Binding liegt im globalen LEXIKALISCHEN Bereich
+           und NICHT auf `window`. `window.LudiProgress` ist also immer
+           undefined, die Wache haette immer zugeschlagen und die Zeile
+           waere stumm leer geblieben: kein Fehler, keine Meldung, nichts.
+           Im Projektbuch steht die Falle fuer das Laden im TEST - sie gilt
+           genauso im Seitenskript. Der Block darunter macht es seit jeher
+           richtig. */
+        (function () {
+            if (typeof LudiProgress === 'undefined' || !LudiProgress.getTitel) return;
+            const zeile = document.getElementById('profil-zeile');
+            if (!zeile) return;
+            const p = LudiProgress.getProfil();
+            const t = LudiProgress.getTitel();
+            zeile.textContent = (p.name ? 'Salvē, ' + p.name + ' · ' : '') +
+                                t.icon + ' ' + t.titel;
+        })();
         // Trophäensammlung-Kachel: Anzahl freigeschalteter Stufen anzeigen
         if (typeof LudiProgress !== 'undefined') {
             const summaryEl = document.getElementById('achievements-summary');
             if (summaryEl) {
+                /* Dieselbe Quelle wie auf der Trophäenseite - hier stand
+                   zweimal dieselbe feste Vier, und die Leitern sind seit
+                   November 2026 verschieden lang.
+                   Mit demselben Rückfall: Direkt nach einer Auslieferung
+                   kann diese Seite neu sein und `progress.js` noch aus dem
+                   Zwischenspeicher kommen (GitHub Pages: max-age=600 je
+                   Datei). Ohne den Rückfall bliebe das Hauptmenü hängen. */
                 const overview = LudiProgress.getAchievementOverview();
-                const unlocked = overview.reduce((sum, a) => sum + a.tier, 0);
-                const possible = overview.length * 4;
+                const summe = LudiProgress.getTierSummary
+                    ? LudiProgress.getTierSummary()
+                    : { freigeschaltet: overview.reduce((s, a) => s + a.tier, 0),
+                        moeglich: overview.reduce((s, a) => s + a.thresholds.length, 0) };
                 summaryEl.classList.add('has-score');
-                summaryEl.innerText = `🏅 ${unlocked} von ${possible} Stufen freigeschaltet`;
+                summaryEl.innerText = `🏅 ${summe.freigeschaltet} von ${summe.moeglich} Stufen freigeschaltet`;
             }
         }
 
@@ -519,65 +589,67 @@
         }
 
         // ============================================================
-        // WAS SCHON DRAN IST
+        // CURSUS: WAS SCHON DRAN IST
         // ============================================================
         // KLASSENSTAND ist die Lektion, in der die Klasse gerade steckt. Die einzige
         // Zahl, die von Hand gepflegt wird: hochsetzen, wenn die Klasse weiterrückt,
-        // dann öffnen sich die Kacheln von selbst. Mehr ist dafür nicht zu tun.
-        const KLASSENSTAND = 1;
+        // dann öffnen sich die Kacheln von selbst.
+        const KLASSENSTAND = 6;
 
-        // Was ein Spiel mindestens braucht - Cursus-Lektion, hergeleitet aus dem
-        // Lehrgang (Tabelle in CLAUDE.md), nicht geschätzt:
-        //   kastell   3  Vier Antwortmöglichkeiten brauchen mehr als eine Verbform.
-        //                In L1 gibt es nur die 3. Sg., in L2 dazu die 3. Pl.
-        //   viaromana 3  Ohne Akkusativ gibt es nur "asinus exspectat" - nichts zu bestimmen.
-        //   pendel    3  Dasselbe: die Pendelmethode lebt vom Objekt.
-        //   villa     6  Die ersten Adjektive (a-/o-Deklination).
-        //   arcus     9  AcI.
-        //   pronomina 15 Possessiv- und reflexives Personalpronomen.
-        const FREI_AB = { kastell: 3, viaromana: 3, pendel: 3, villa: 6, arcus: 9, pronomina: 15 };
+        // Was ein Spiel mindestens braucht - Cursus-Lektion, aus dem Lehrgang
+        // hergeleitet (Tabelle in CLAUDE.md), nicht geschätzt:
+        //   kastell/scrinium 3  Mit nur einem Kasus bzw. einer Verbform gibt es
+        //                       nichts einzusortieren und keine vier Antworten.
+        //   viaromana/pendel 3  Ohne Akkusativ gibt es nur "asinus exspectat".
+        //   villa            6  Die ersten Adjektive (a-/o-Deklination).
+        //   arcus            9  AcI.
+        //   pronomina       15  Possessiv- und reflexives Personalpronomen.
+        const FREI_AB = { kastell: 3, scrinium: 3, viaromana: 3, pendel: 3,
+                          villa: 6, arcus: 9, pronomina: 15 };
 
-        // Von Hand abgeschaltet: Spiele, die (noch) nicht benutzt werden sollen, obwohl die
-        // Grammatik reichen würde. Bewusst eine eigene Liste und nicht FREI_AB mit einer
-        // erfundenen Lektionszahl - "Ab Lektion 3" wäre hier eine falsche Begründung, und
-        // falsche Begründungen im Menü fallen später niemandem mehr auf.
-        // Einen Namen hier herausnehmen gibt das Spiel wieder frei.
-        const NICHT_FREIGEGEBEN = ['principia', 'duell', 'quiz'];
+        // Von Hand abgeschaltet: Spiele, die (noch) nicht benutzt werden sollen, obwohl
+        // die Grammatik reichen würde. Bewusst eine eigene Liste und nicht FREI_AB mit
+        // einer erfundenen Lektionszahl - eine falsche Begründung im Menü fällt später
+        // niemandem mehr auf. Einen Namen herausnehmen gibt das Spiel wieder frei.
+        const NICHT_FREIGEGEBEN = ['quiz'];
 
         const maxLektion = Math.max.apply(null, globalVocabularyPool.map(v => v.lesson));
         const erreichbar = Math.min(KLASSENSTAND, maxLektion);
+
+        function sperre(card, knopfText, bandText) {
+            card.classList.add('gesperrt');
+            const btn = card.querySelector('.play-btn');
+            btn.classList.add('gesperrt');
+            btn.removeAttribute('href');
+            btn.innerText = knopfText;
+            const b = card.querySelector('.progress-badge');
+            if (b) b.innerText = bandText;
+        }
 
         document.querySelectorAll('.game-card[data-game]').forEach(card => {
             const gameId = card.getAttribute('data-game');
             const badge = card.querySelector('.progress-badge');
 
-            // Gruppenspiele (Bomba, Fliegenklatsche) tragen bewusst KEIN Fortschrittsband:
-            // Die Leistung gehört der Gruppe, nicht dem Gerät. Ohne diese Zeile wirft die
-            // Schleife an der ersten solchen Karte - und alle Karten DAHINTER bleiben ohne
-            // Fortschrittszeile stehen, ohne dass etwas sichtbar kaputt aussieht.
+            /* Die Gruppenspiele (Fliegenklatsche, Bingo, Bomba) tragen bewusst
+               KEIN Fortschrittsband - die Leistung gehoert dort der Klasse, nicht
+               dem Geraet. Ohne diese Zeile warf die Schleife an der ersten solchen
+               Karte, und forEach bricht dann GANZ ab: Sieben Karten dahinter
+               (Kastell, Villa, Pronomina, ViaRomana, Pendel, Arcus, Quiz) blieben
+               stumm. Kein Fehler, den man sieht - ein leeres Band sieht aus wie
+               ein leeres Band. */
             if (!badge) return;
 
             if (NICHT_FREIGEGEBEN.indexOf(gameId) !== -1) {
-                card.classList.add('gesperrt');
-                const btn = card.querySelector('.play-btn');
-                btn.classList.add('gesperrt');
-                btn.removeAttribute('href');
-                btn.innerText = 'Noch nicht freigegeben';
-                badge.innerText = 'Kommt später';
+                sperre(card, 'Noch nicht freigegeben', 'Kommt später');
                 return;
             }
-
             if (FREI_AB[gameId] > erreichbar) {
-                card.classList.add('gesperrt');
-                const btn = card.querySelector('.play-btn');
-                btn.classList.add('gesperrt');
-                btn.removeAttribute('href');
-                btn.innerText = 'Ab Lektion ' + FREI_AB[gameId];
-                // Zwei Gründe, und sie sind nicht dasselbe: Entweder ist die Klasse
-                // noch nicht so weit, oder der Wortschatz reicht noch nicht so weit.
-                badge.innerText = FREI_AB[gameId] > maxLektion
-                    ? 'Der Wortschatz reicht bis Lektion ' + maxLektion
-                    : 'Die Klasse ist bei Lektion ' + KLASSENSTAND;
+                // Zwei Gründe, und sie sind nicht dasselbe: Entweder ist die Klasse noch
+                // nicht so weit, oder der Wortschatz reicht noch nicht so weit.
+                sperre(card, 'Ab Lektion ' + FREI_AB[gameId],
+                       FREI_AB[gameId] > maxLektion
+                           ? 'Der Wortschatz reicht bis Lektion ' + maxLektion
+                           : 'Die Klasse ist bei Lektion ' + KLASSENSTAND);
                 return;
             }
 
@@ -591,6 +663,25 @@
                 if (parts.length) {
                     badge.classList.add('has-score');
                     badge.innerText = `🏆 ${parts.join(' · ')}`;
+                } else {
+                    badge.innerText = 'Noch nicht gespielt';
+                }
+                return;
+            }
+
+            /* Sonderfall: Issa springt hat NEBEN der Vokabelquote eine zweite
+               Bestleistung - die erreichte Höhe. Sie steht vorn, weil sie die
+               ist, über die gesprochen wird; die Quote bleibt daneben stehen,
+               damit die Karte weiter zeigt, dass hier Vokabeln geübt werden. */
+            if (gameId === 'issajump') {
+                const hoehe = LudiProgress.getBest('issajump', 'hoehe');
+                const p = LudiProgress.getGameProgress('issajump');
+                if (hoehe || p) {
+                    badge.classList.add('has-score');
+                    const teile = [];
+                    if (hoehe) teile.push(`${hoehe} m hoch`);
+                    if (p) teile.push(`Vokabeln ${p.bestScore}/${p.maxScore}`);
+                    badge.innerText = `🏆 ${teile.join(' · ')}`;
                 } else {
                     badge.innerText = 'Noch nicht gespielt';
                 }

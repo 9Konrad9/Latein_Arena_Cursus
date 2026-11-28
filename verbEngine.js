@@ -30,6 +30,7 @@ const VerbEngine = (() => {
     // Ab welcher Lektion ein Tempus/Genus grundsätzlich als bekannt gilt (unabhängig
     // davon, wann das einzelne Wort selbst eingeführt wurde). Präsens Aktiv braucht
     // keinen Eintrag, da es automatisch verfügbar ist, sobald das Wort im Pool ist.
+    // CURSUS: Imperfekt L10, Perfekt L11 (und L12), Plusquamperfekt L13, Futur erst L25.
     const TEMPUS_LESSON_AKTIV = {
         'Imperfekt': 10,
         'Perfekt': 11,
@@ -39,6 +40,7 @@ const VerbEngine = (() => {
 
     // Passiv wird komplett ab Lektion 15 (Präsensstamm-Zeiten) bzw. 16 (Perfektsystem,
     // da dort das PPP eingeführt wird) bekannt.
+    // CURSUS: Perfekt/Plusquamperfekt Passiv mit dem PPP in L18, der Präsensstamm erst L20.
     const TEMPUS_LESSON_PASSIV = {
         'Perfekt': 18,
         'Plusquamperfekt': 18,
@@ -457,20 +459,13 @@ const VerbEngine = (() => {
     }
 
     // ============================================================
-    // IMPERATIV PRÄSENS (2. Sg. und 2. Pl.) - eigene, kleinere Formen-Menge,
-    // deshalb bewusst getrennt von getFormsForTempus() statt diese zu überladen.
-    // ============================================================
-
-    // Ab welcher Lektion der Imperativ grundsätzlich bekannt ist.
-    // ============================================================
     // PERSONEN-STAFFELUNG
     // ============================================================
-    // Die Personen kommen nicht auf einmal. Aus dem Cursus-Inhaltsverzeichnis:
-    //   L1  3. Person Singular (Präsens)
-    //   L2  3. Person Plural (Präsens)
-    //   L3  1. und 2. Person Singular und Plural
-    // Dieselbe Staffelung wie in Pontes - die Lektionszahlen stimmen hier zufällig
-    // überein, hergeleitet sind sie aus der Lehrgangstabelle in CLAUDE.md.
+    // Die Personen kommen nicht auf einmal. Aus dem Cursus-Inhaltsverzeichnis
+    // (dieselben Zahlen wie in Pontes - das ist Zufall, nicht Herkunft):
+    //   L1  Verben 3. Person Singular
+    //   L2  Verben 3. Person Plural
+    //   L3  Verben 1. und 2. Person
     // getFormsForTempus() liefert weiterhin alle sechs Formen - die Engine soll
     // rechnen, nicht auswählen. Wer abfragt, filtert mit getKnownPersonIndices().
     //
@@ -487,7 +482,13 @@ const VerbEngine = (() => {
         return indices;
     }
 
-    const IMPERATIV_LESSON = 6;
+    // ============================================================
+    // IMPERATIV PRÄSENS (2. Sg. und 2. Pl.) - eigene, kleinere Formen-Menge,
+    // deshalb bewusst getrennt von getFormsForTempus() statt diese zu überladen.
+    // ============================================================
+
+    // Ab welcher Lektion der Imperativ grundsätzlich bekannt ist.
+    const IMPERATIV_LESSON = 6;   // CURSUS: L6
 
     // Lexikalisierte Kurzformen (Sg.) bei sonst regulären konsonantischen/
     // gemischten Verben - der Plural bleibt jeweils regulär.
@@ -562,6 +563,7 @@ const VerbEngine = (() => {
     // über alle Klassen hinweg. Deponentien/fierī haben nur EINE "Linie": ihre
     // eigene Zitierform als "Präsens" und die periphrastische Perfekt-Form.
 
+    // CURSUS: Der Infinitiv steht schon in L1 - das Verb wird über ihn gelernt.
     const INFINITIV_LESSON = {
         'Präsens|Aktiv': 1,
         'Perfekt|Aktiv': 14,
@@ -643,7 +645,7 @@ const VerbEngine = (() => {
     // Nom./Akk. Pl. Neutrum -ia). Ablativ Singular hier bewusst auf "-e" (verbale
     // Verwendung im Participium coniunctum), nicht "-ī" (rein adjektivischer Gebrauch).
 
-    const PPA_LESSON = 21;
+    const PPA_LESSON = 21;   // CURSUS: L21
 
     /**
      * Prüft, ob für dieses Verb ein PPA gebildet wird. esse (und seine Komposita)
@@ -702,6 +704,96 @@ const VerbEngine = (() => {
     }
 
     // ============================================================
+    // PPP (Partizip Perfekt Passiv) als Adjektiv der o-/a-Deklination
+    // ============================================================
+    //
+    // Das PPP steht im Wortschatz als NEUTRUM Singular auf "-um"
+    // (clāmātum, ventum, lūsum); adjStemFromPPP macht daraus den Stamm.
+    // Gebeugt wird es wie bonus/bona/bonum.
+    //
+    // WARUM EINZELFORMEN. getGerundivumDeclension liefert Anzeigestrings
+    // wie "amandus/a/um" - gut für eine Paradigmentabelle, unbrauchbar für
+    // einen Satz. Das Participium coniunctum und der Ablativus absolutus
+    // brauchen GENAU EINE Form, kongruent zu ihrem Bezugswort.
+    //
+    // Die FORM gibt es ab L16, die Verwendung im PC ab L18 - deshalb steht
+    // hier nur die Form; die Lektion der Verwendung gehört zur Syntax und
+    // steht in sentenceEngine.js.
+
+    const PPP_LESSON = 16;   // Pontes L16: PPP als Form
+
+    /** Bildet dieses Verb ein PPP, das sich attributiv gebrauchen lässt?
+     *
+     *  Zweierlei muss stimmen:
+     *  - Es muss eines hinterlegt sein.
+     *  - Das Verb muss ein Akkusativobjekt haben können. Ein PPP ist PASSIV;
+     *    venīre ist intransitiv, und "ventus puer" gibt es nicht - obwohl
+     *    ventum im Wortschatz steht (als unpersönliches Supinum). Dieselbe
+     *    Regel wie bei kannPersoenlichesPassiv() in formen.js, nur dass die
+     *    Engine ihre eigene Valenz-Prüfung braucht: formen.js baut auf der
+     *    Engine auf, nicht umgekehrt.
+     *
+     *  DEPONENTIEN sind hier NICHT ausgeschlossen, obwohl ihr PPP aktiv
+     *  bedeutet (profectus = "aufgebrochen", nicht "losgeschickt worden").
+     *  Die FORM ist korrekt, und Pontes führt das in L31 eigens ein. Wer
+     *  vorher keine will, filtert beim Satzbau - das ist eine didaktische
+     *  Entscheidung und keine der Formenlehre.
+     */
+    function isPPPApplicable(verbObj) {
+        if (!verbObj || !verbObj.ppp) return false;
+        const val = verbObj.valenz;
+        if (!val) return false;
+        return (Array.isArray(val) ? val : [val])
+            .some(v => String(v).indexOf('akk') !== -1);
+    }
+
+    function isPPPKnown(maxSelectedLesson) {
+        return maxSelectedLesson >= PPP_LESSON;
+    }
+
+    const PPP_ENDUNG = {
+        sg: {
+            nom: { m: 'us', f: 'a',  n: 'um' },
+            gen: { m: 'ī',  f: 'ae', n: 'ī'  },
+            dat: { m: 'ō',  f: 'ae', n: 'ō'  },
+            akk: { m: 'um', f: 'am', n: 'um' },
+            abl: { m: 'ō',  f: 'ā',  n: 'ō'  }
+        },
+        pl: {
+            nom: { m: 'ī',    f: 'ae',    n: 'a'     },
+            gen: { m: 'ōrum', f: 'ārum', n: 'ōrum' },
+            dat: { m: 'īs',   f: 'īs',   n: 'īs'   },
+            akk: { m: 'ōs',   f: 'ās',   n: 'a'     },
+            abl: { m: 'īs',   f: 'īs',   n: 'īs'   }
+        }
+    };
+
+    /** Eine einzelne PPP-Form, kongruent zu Kasus, Numerus und Genus. */
+    function getPPPForm(verbObj, kasus, numerus, genus) {
+        if (!isPPPApplicable(verbObj)) {
+            throw new Error(`VerbEngine: "${verbObj && verbObj.latin}" bildet kein attributives PPP.`);
+        }
+        const n = PPP_ENDUNG[numerus === 'pl' ? 'pl' : 'sg'];
+        const k = n[kasus];
+        if (!k) throw new Error(`VerbEngine: Kasus "${kasus}" gibt es nicht.`);
+        return adjStemFromPPP(verbObj.ppp) + (k[genus] || k.m);
+    }
+
+    /** Die vollständige Deklination, zum Anzeigen und zum Prüfen. */
+    function getPPPDeclension(verbObj) {
+        const raus = { sg: {}, pl: {} };
+        ['sg', 'pl'].forEach(num => {
+            Object.keys(PPP_ENDUNG[num]).forEach(kasus => {
+                raus[num][kasus] = {};
+                ['m', 'f', 'n'].forEach(g => {
+                    raus[num][kasus][g] = getPPPForm(verbObj, kasus, num, g);
+                });
+            });
+        });
+        return raus;
+    }
+
+    // ============================================================
     // KONJUNKTIV (Präsens, Imperfekt, Perfekt, Plusquamperfekt x Aktiv/Passiv)
     // ============================================================
     // Konjunktiv Imperfekt ist bei ALLEN Verben mit "-re"-Infinitiv (reguläre
@@ -711,6 +803,7 @@ const VerbEngine = (() => {
     // Perfektstamm auf. Nur Konjunktiv PRÄSENS hat bei esse/posse/velle/nōlle
     // echte lexikalische Unregelmäßigkeiten.
 
+    // CURSUS: Konj. Imperfekt L22, Plusquamperfekt L23, Präsens und Perfekt gemeinsam L26.
     const KONJUNKTIV_LESSON = {
         'Imperfekt': 22, 'Plusquamperfekt': 23,
         'Präsens': 26, 'Perfekt': 26
@@ -840,8 +933,8 @@ const VerbEngine = (() => {
 
     // Gerundium und Gerundivum werden im Lehrbuch NICHT gemeinsam eingeführt:
     // T2 behandelt das Gerundium, erst T3 das Gerundivum.
-    const GERUNDIUM_LESSON  = 31; // L31: nd-Form I
-    const GERUNDIVUM_LESSON = 31; // L31: nd-Form II
+    const GERUNDIUM_LESSON  = 31; // CURSUS: L31, nd-Form I
+    const GERUNDIVUM_LESSON = 31; // CURSUS: L31, nd-Form II
 
     /**
      * esse/posse/velle/nōlle/fierī (und esse-Komposita) bilden klassisch kein
@@ -924,8 +1017,6 @@ const VerbEngine = (() => {
         isInfinitiveApplicable,
         isInfinitiveKnown,
         getInfinitive,
-        PERSON_LESSON,
-        getKnownPersonIndices,
         IMPERATIV_LESSON,
         INFINITIV_LESSON,
         isPPAApplicable,
@@ -933,6 +1024,11 @@ const VerbEngine = (() => {
         getPPAStems,
         getPPADeclension,
         PPA_LESSON,
+        isPPPApplicable,
+        isPPPKnown,
+        getPPPForm,
+        getPPPDeclension,
+        PPP_LESSON,
         isKonjunktivKnown,
         getSubjunctiveForms,
         KONJUNKTIV_LESSON,
@@ -946,7 +1042,9 @@ const VerbEngine = (() => {
         TEMPORA,
         GENERA,
         TEMPUS_LESSON_AKTIV,
-        TEMPUS_LESSON_PASSIV
+        TEMPUS_LESSON_PASSIV,
+        PERSON_LESSON,
+        getKnownPersonIndices
     };
 })();
 

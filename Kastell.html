@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Formen-Kastell - Die Formen-Abwehr</title>
     <!-- Zentrale Vokabeldatenbank und Engines einbinden -->
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
     <script src="review.js"></script>
@@ -12,6 +13,7 @@
     <script src="lessonFilter.js"></script>
     <script src="nounEngine.js"></script>
     <script src="verbEngine.js"></script>
+    <script src="formen.js"></script>
     <link rel="stylesheet" href="theme.css">
     <style>
 
@@ -156,6 +158,14 @@
                 <p style="margin-top: 10px; font-size: 0.9rem; color: var(--ink-soft);">Welche Tempora schon auftauchen, richtet sich automatisch nach deiner Lektionsauswahl: Präsens von Anfang an, Imperfekt ab Lektion 10, Perfekt ab Lektion 11, Plusquamperfekt ab Lektion 13, Futur I ab Lektion 25.</p>
             </div>
             <button class="start-btn" id="btn-start-verb">Verb-Formen üben</button>
+
+            <div class="notice-box" style="margin-top: 25px;">
+                <h3>📜 Modus 3: Nur Passivformen</h3>
+                <p>Dasselbe wie Modus 2, aber die Katapulte werfen <strong>ausschließlich Passivformen</strong> (z. B. <em>capiēmur</em>).</p>
+                <p style="margin-top: 10px;">Unter den falschen Antworten steht jedes Mal <strong>dieselbe Form im Aktiv</strong> – <em>capiēmur</em> gegen <em>capiēmus</em>. Genau daran entscheidet sich, ob das Passiv sitzt.</p>
+                <p style="margin-top: 10px; font-size: 0.9rem; color: var(--ink-soft);">Ab Lektion 18 (Perfekt und Plusquamperfekt Passiv); ab Lektion 20 kommen Präsens und Imperfekt dazu.</p>
+            </div>
+            <button class="start-btn" id="btn-start-passiv">Passiv-Formen üben</button>
         </div>
 
         <!-- Didaktische Feedbackbox -->
@@ -207,21 +217,13 @@
     </div>
 
     <script>
-        const persons = [
-            "1. Person Singular", "2. Person Singular", "3. Person Singular",
-            "1. Person Plural", "2. Person Plural", "3. Person Plural"
-        ];
-        const CASE_LABELS = { Nom: 'Nominativ', Gen: 'Genitiv', Dat: 'Dativ', Akk: 'Akkusativ', Abl: 'Ablativ' };
-        const CASE_KEYS = ['Nom', 'Gen', 'Dat', 'Akk', 'Abl'];
-
-        // Frequenz-Gewichtung der Verbformen: häufige Grundformen tauchen deutlich
-        // öfter auf als seltene/periphrastische Formen. Bezugsgröße 1 = "normal".
-        const FORM_WEIGHT = {
-            hoch: 3,       // Präsens Aktiv/Passiv, Perfekt Aktiv
-            mittel: 2,     // Imperfekt/Futur, Imperativ, Infinitiv Präsens, Perfekt Passiv
-            niedrig: 1,    // Plusquamperfekt, PPA, Konjunktiv Präs./Impf./Perf./Plusquampf. Aktiv, Infinitiv Perfekt Aktiv
-            selten: 0.5    // Konjunktiv Perfekt/Plusquamperfekt Passiv, Infinitiv Perfekt Passiv, Gerundium, Gerundivum
-        };
+        /* Welche Formen es gibt, wie sie heissen und wie haeufig sie sind, steht
+           seit Oktober 2026 in formen.js - sonst muesste jedes weitere Formenspiel
+           es abschreiben. Hier bleibt, was eine RUNDE daraus macht: welche vier
+           Antworten nebeneinander stehen. */
+        const verbSlots = v => LudiFormen.verbSlots(v, maxSelectedLesson);
+        const istPassivform = LudiFormen.istPassivform;
+        const kannPersoenlichesPassiv = LudiFormen.kannPersoenlichesPassiv;
 
         let wallHealth = 100;
         let currentWaveIdx = 0;
@@ -232,7 +234,10 @@
         let roundLocked = false;
 
         let targetPool = [];
-        let gameMode = 'noun'; // 'noun' | 'verb'
+        /* 'passiv' ist 'verb' mit einer Einschraenkung: Gefragt wird immer eine
+           Passivform. Alle Stellen, die auf 'noun' pruefen, behandeln es dadurch
+           von selbst richtig als Verbmodus. */
+        let gameMode = 'noun'; // 'noun' | 'verb' | 'passiv'
         let activePool = [];
         let maxSelectedLesson = 0; // höchste gewählte Lektion, für die Tempus-Freischaltung im Verb-Modus
 
@@ -255,6 +260,7 @@
             // Ausfallsicheres Event-Binding für iOS
             document.getElementById('btn-start-noun').addEventListener('click', function() { promptLessonsAndStart('noun'); });
             document.getElementById('btn-start-verb').addEventListener('click', function() { promptLessonsAndStart('verb'); });
+            document.getElementById('btn-start-passiv').addEventListener('click', function() { promptLessonsAndStart('passiv'); });
             document.getElementById('btn-next-wave').addEventListener('click', loadNextWave);
             document.getElementById('btn-restart').addEventListener('click', function() { promptLessonsAndStart(); });
             document.getElementById('btn-review').addEventListener('click', startReview);
@@ -272,21 +278,83 @@
         // dadurch tauchen häufige Formen (Präsens etc.) öfter auf als seltene
         // (Gerundium, Konjunktiv Perfekt Passiv etc.), ohne dass seltene Formen
         // komplett fehlen.
-        function buildRoundFromSlots(slots) {
-            const weights = slots.map(s => s.weight || 1);
+        /* `zielDarf` schraenkt ein, welche Form GEFRAGT werden darf - die
+           Distraktoren kommen weiterhin aus dem ganzen Paradigma. Genau so muss
+           es sein: Im Passiv-Modus ist die wichtigste falsche Antwort die
+           Aktivform derselben Person (capiēmur gegen capiēmus). Wer auch die
+           Distraktoren einschraenkte, naehme dem Modus seinen Sinn. */
+        /* Wie viele verschiedene LABELS taugen als falsche Antwort auf diese
+           Form? Ein Slot mit derselben Form scheidet aus (er waere auch richtig:
+           "officia" ist Nom.Pl. UND Akk.Pl.), ein Slot mit demselben Label
+           ebenso. Bleiben weniger als drei, laesst sich die Frage nicht mit vier
+           Knoepfen stellen - dann wird sie nicht gestellt. */
+        /* "Dieselbe Form" heisst seit November 2026: dasselbe SCHRIFTBILD.
+           "statua" und "statuā" sind fuer eine Schuelerin nicht zu
+           unterscheiden - im Text stehen die Laengen nicht -, also ist
+           "Nominativ Singular" eine RICHTIGE Lesart von "statuā" und darf
+           nicht als falsche Antwort danebenstehen. Dasselbe bei den Verben:
+           venit/vēnit, legit/lēgit, vinceris/vincēris. Begruendung und
+           Messung in formen.js. */
+        function brauchbareDistraktoren(slots, ziel) {
+            const labels = new Set();
+            slots.forEach(s => {
+                if (!LudiFormen.gleicheSchreibung(s.form, ziel.form) && s.label !== ziel.label)
+                    labels.add(s.label);
+            });
+            return labels.size;
+        }
+
+        /* Die anderen Lesarten, die NUR DIE LAENGE verdeckt - fuer die
+           Rueckmeldung. Wer "statua" als Nominativ liest und "Ablativ
+           Singular" anklicken muss, soll erfahren, dass beides gleich
+           aussieht; sonst bleibt die richtige Antwort ein Raetsel.
+
+           ECHTE HOMONYME BLEIBEN DRAUSSEN (s.form === ziel.form), und das ist
+           der Unterschied, auf den es ankommt: "fīliae" ist Genitiv, Dativ UND
+           Nominativ Plural, aber nicht wegen einer Laenge - die Formen sind
+           Zeichen fuer Zeichen gleich. Gemessen traegt eine Zielform ab L9 in
+           60 % der Faelle irgendeine Mit-Lesart, aber nur in 6 % ist die
+           Laenge schuld. Wuerde der Satz bei allen stehen, erklaerte er in
+           54 % der Runden etwas Falsches - und das Kastell hat die echten
+           Homonyme noch nie erklaert, ohne dass es gestoert haette. */
+        function mitLesarten(slots, ziel) {
+            const raus = [];
+            slots.forEach(s => {
+                if (s.label === ziel.label) return;
+                if (s.form === ziel.form) return;
+                if (!LudiFormen.gleicheSchreibung(s.form, ziel.form)) return;
+                if (raus.indexOf(s.label) === -1) raus.push(s.label);
+            });
+            return raus;
+        }
+
+        function buildRoundFromSlots(slots, zielDarf) {
+            let zielbar = zielDarf ? slots.filter(zielDarf) : slots;
+            // Nur Formen, die vier unterscheidbare Antworten hergeben.
+            zielbar = zielbar.filter(z => brauchbareDistraktoren(slots, z) >= 3);
+            if (!zielbar.length) return null;
+            const weights = zielbar.map(s => s.weight || 1);
             const totalWeight = weights.reduce((a, b) => a + b, 0);
             let r = Math.random() * totalWeight;
-            let targetIdx = slots.length - 1;
-            for (let i = 0; i < slots.length; i++) {
+            let gewaehlt = zielbar[zielbar.length - 1];
+            for (let i = 0; i < zielbar.length; i++) {
                 r -= weights[i];
-                if (r <= 0) { targetIdx = i; break; }
+                if (r <= 0) { gewaehlt = zielbar[i]; break; }
             }
+            // Der Index im VOLLEN Feld - die Distraktoren suchen dort weiter.
+            const targetIdx = slots.indexOf(gewaehlt);
             const target = slots[targetIdx];
 
+            const falsche = waehleDistraktoren(slots, targetIdx);
+            // Lieber keine Runde als eine mit drei Knoepfen oder einem Doppelgaenger.
+            if (falsche.length < 3) return null;
             return {
-                targetForm: target.form,
+                /* Auf dem Stein steht das Schriftbild, nicht die Form mit
+                   Makra: genau das, was im Text und an der Tafel steht. */
+                targetForm: LudiFormen.ohneLaengen(target.form),
                 correctLabel: target.label,
-                options: [target.label, ...waehleDistraktoren(slots, targetIdx)].sort(() => Math.random() - 0.5)
+                auchLesbarAls: mitLesarten(slots, target),
+                options: [target.label, ...falsche].sort(() => Math.random() - 0.5)
             };
         }
 
@@ -353,9 +421,13 @@
             const zielWorte = wortzahl(ziel.form);
 
             // Keine homonymen Formen als "falsch" anbieten: Nom./Akk. Plural bei
-            // Neutra sind identisch und damit beide richtig.
+            // Neutra sind identisch und damit beide richtig. Seit November 2026
+            // zaehlt dabei das Schriftbild - statua/statuā ist fuer das Auge
+            // dieselbe Form (siehe brauchbareDistraktoren).
             const kandidaten = slots
-                .filter((s, i) => i !== targetIdx && s.form !== ziel.form && s.label !== ziel.label)
+                .filter((s, i) => i !== targetIdx &&
+                        !LudiFormen.gleicheSchreibung(s.form, ziel.form) &&
+                        s.label !== ziel.label)
                 .map(s => ({ slot: s, achsen: abweichendeAchsen(zielMerkmale, s.merkmale || {}) }))
                 .sort((a, b) => {
                     const ga = Math.abs(wortzahl(a.slot.form) - zielWorte);
@@ -394,10 +466,26 @@
                     .forEach(k => { if (gewaehlt.length < 3) nimm(k); });
             }
 
-            // Sicherheitsnetz f\u00fcr sehr kleine Paradigmen (z.B. nur Pr\u00e4sens bekannt)
-            while (gewaehlt.length < 3) {
-                gewaehlt.push((gewaehlt[gewaehlt.length - 1] || ziel.label) + '\u200b');
-            }
+            /* Hier stand ein "Sicherheitsnetz": Reichte das Paradigma nicht fuer
+               drei Distraktoren, haengte es an einen schon gewaehlten Text ein
+               UNSICHTBARES Zeichen und bot ihn ein zweites Mal an. Auf dem Schirm
+               standen dann zwei Knoepfe mit derselben Beschriftung.
+
+               Gemessen betraf das 63 von 120 Runden bei "nur L2", "nur L3",
+               "nur L5" und "bis L3" - also die Lektionen, in denen die Nomenseite
+               erst Nominativ und Akkusativ kennt. Bei vier Knoepfen und vier
+               bekannten Labels muss ein Wort VIER unterscheidbare Formen haben,
+               und das haben 40 % nicht: Neutra (officium: Nom.Sg. = Akk.Sg.) und
+               die konsonantische Deklination (pater: Nom.Pl. = Akk.Pl. = patres).
+
+               Schlimmer noch war der Zweig, der nie gefeuert hat: Fand sich GAR
+               kein Distraktor, verdoppelte die Zeile die RICHTIGE Antwort. Wer
+               den Doppelgaenger angeklickt haette, waere fuer eine richtige
+               Antwort als falsch gewertet worden.
+
+               Jetzt wird nichts mehr aufgefuellt. Kommen keine drei zusammen,
+               gibt waehleDistraktoren() weniger zurueck, buildRoundFromSlots()
+               gibt null, und der Aufrufer nimmt ein anderes Wort. */
             return gewaehlt.slice(0, 3);
         }
 
@@ -406,166 +494,44 @@
            Nomenseite bot bisher stur alle fünf Kasus an. Weil die Distraktoren
            aus denselben Feldern kommen, verschwinden die zu frühen Formen damit
            auch aus den falschen Antwortmöglichkeiten. */
+        /* EINE Stelle, die weiss, welcher Rundenbauer zum Modus gehört. Vorher
+           stand diese Fallunterscheidung an zwei Stellen, und der Passiv-Modus
+           musste an beiden mitgedacht werden. */
+        function rundeFuer(wort) {
+            return gameMode === 'noun' ? buildNounRound(wort) : buildVerbRound(wort);
+        }
+
         function buildNounRound(nounObj) {
-            const table = NounEngine.decline(nounObj);
-            const erlaubteKasus = NounEngine.getKnownCases(maxSelectedLesson);
-            const numeri = NounEngine.isPluralKnown(maxSelectedLesson) ? ['Sg', 'Pl'] : ['Sg'];
-            const slots = [];
-            CASE_KEYS.forEach(c => {
-                const caseKey = { Nom: 'nom', Gen: 'gen', Dat: 'dat', Akk: 'akk', Abl: 'abl' }[c];
-                if (erlaubteKasus.indexOf(caseKey) === -1) return;
-                numeri.forEach(n => {
-                    const numKey = n === 'Sg' ? 'sg' : 'pl';
-                    const form = table[numKey] ? table[numKey][caseKey] : null;
-                    if (form) {
-                        const numerus = n === 'Sg' ? 'Singular' : 'Plural';
-                        slots.push({ form: form, label: CASE_LABELS[c] + ' ' + numerus, merkmale: {
-                            art: 'nomen', kasus: CASE_LABELS[c], numerus
-                        } });
-                    }
-                });
-            });
-            return buildRoundFromSlots(slots);
+            return buildRoundFromSlots(LudiFormen.nomenSlots(nounObj, maxSelectedLesson));
         }
 
-        // Die sechs Formen aus getFormsForTempus in ihre Merkmale übersetzt.
-        const PERSON_NR   = ['1', '2', '3', '1', '2', '3'];
-        const NUMERUS_VON = ['Singular', 'Singular', 'Singular', 'Plural', 'Plural', 'Plural'];
+        /* Welche Formen im Passiv-Modus zielbar sind und welche Verben ueberhaupt
+           ein persoenliches Passiv bilden koennen, sagt der Katalog - siehe die
+           beiden Aliasse oben. */
 
-        /* Aufgeteilt, damit auch anderswo nachgesehen werden kann, WELCHE Formen
-           eine Lektionsauswahl ueberhaupt hergibt - ohne gleich eine Runde zu bauen. */
         function buildVerbRound(verbObj) {
-            return buildRoundFromSlots(verbSlots(verbObj));
-        }
-
-        function verbSlots(verbObj) {
-            const knownCombos = VerbEngine.getKnownCombinations(maxSelectedLesson); // [{tempus, genus}, ...]
-            // L1 kennt nur die 3. Person Singular, L2 dazu die 3. Plural, ab L3
-            // alle - sonst stehen Formen im Spiel, die nie drankamen.
-            const bekanntePersonen = VerbEngine.getKnownPersonIndices(maxSelectedLesson);
-            const knownTempora = [...new Set(knownCombos.map(c => c.tempus))];
-            const passivKnown = knownCombos.some(c => c.genus === 'Passiv') && VerbEngine.isGenusApplicable(verbObj, 'Passiv');
-            const showTempus = knownTempora.length > 1; // Solange nur Präsens bekannt ist, Tempus nicht extra nennen
-            const slots = [];
-
-            // --- Indikativ Aktiv/Passiv (5 Tempora) ---
-            knownCombos.forEach(({ tempus, genus }) => {
-                if (genus === 'Passiv' && !passivKnown) return;
-                if (!VerbEngine.isGenusApplicable(verbObj, genus)) return;
-                if ((tempus === 'Perfekt' || tempus === 'Plusquamperfekt') && genus === 'Aktiv' && !verbObj.perfect) return;
-                if ((tempus === 'Perfekt' || tempus === 'Plusquamperfekt') && genus === 'Passiv' && !verbObj.ppp && verbObj.gram_class !== 'Deponens' && verbObj.latin !== 'fierī') return;
-                let forms;
-                try { forms = VerbEngine.getFormsForTempus(verbObj, tempus, genus); } catch (e) { return; }
-                const tLabel = tempus === 'FuturI' ? 'Futur I' : tempus;
-                const weight = (tempus === 'Präsens' || (tempus === 'Perfekt' && genus === 'Aktiv'))
-                    ? FORM_WEIGHT.hoch
-                    : (tempus === 'Plusquamperfekt') ? FORM_WEIGHT.niedrig : FORM_WEIGHT.mittel;
-                forms.forEach((form, i) => {
-                    if (bekanntePersonen.indexOf(i) === -1) return;
-                    let label = persons[i];
-                    if (showTempus) label += ', ' + tLabel;
-                    if (passivKnown && genus === 'Passiv') label += ', Passiv';
-                    slots.push({ form, label, weight, merkmale: {
-                        art: 'finit', modus: 'Indikativ', tempus, genus,
-                        person: PERSON_NR[i], numerus: NUMERUS_VON[i]
-                    } });
-                });
-            });
-
-            // --- Imperativ ---
-            if (VerbEngine.isImperativeKnown(maxSelectedLesson) && VerbEngine.isImperativeApplicable(verbObj)) {
-                const imp = VerbEngine.getImperative(verbObj);
-                slots.push({ form: imp.sg, label: '2. Person Singular (Imperativ)', weight: FORM_WEIGHT.mittel,
-                    merkmale: { art: 'Imperativ', modus: 'Imperativ', tempus: 'Präsens', genus: 'Aktiv', person: '2', numerus: 'Singular' } });
-                slots.push({ form: imp.pl, label: '2. Person Plural (Imperativ)', weight: FORM_WEIGHT.mittel,
-                    merkmale: { art: 'Imperativ', modus: 'Imperativ', tempus: 'Präsens', genus: 'Aktiv', person: '2', numerus: 'Plural' } });
-            }
-
-            // --- Infinitive (4 Kombinationen) ---
-            [['Präsens', 'Aktiv', FORM_WEIGHT.mittel], ['Perfekt', 'Aktiv', FORM_WEIGHT.niedrig],
-             ['Präsens', 'Passiv', FORM_WEIGHT.mittel], ['Perfekt', 'Passiv', FORM_WEIGHT.selten]].forEach(([t, g, w]) => {
-                if (!VerbEngine.isInfinitiveKnown(t, g, maxSelectedLesson)) return;
-                if (!VerbEngine.isInfinitiveApplicable(verbObj, t, g)) return;
-                const form = VerbEngine.getInfinitive(verbObj, t, g);
-                slots.push({ form, label: `Infinitiv ${t} ${g}`, weight: w, merkmale: {
-                    art: 'Infinitiv', modus: 'Infinitiv', tempus: t, genus: g, person: null, numerus: null
-                } });
-            });
-
-            // --- PPA (vollständige Deklination) ---
-            if (VerbEngine.isPPAKnown(maxSelectedLesson) && VerbEngine.isPPAApplicable(verbObj)) {
-                const d = VerbEngine.getPPADeclension(verbObj);
-                const ppaSlots = [
-                    [d.sg.nom, 'PPA Nominativ Singular'], [d.sg.gen, 'PPA Genitiv Singular'],
-                    [d.sg.dat, 'PPA Dativ Singular'], [d.sg.akkM, 'PPA Akkusativ Singular (m./f.)'],
-                    [d.sg.abl, 'PPA Ablativ Singular'], [d.pl.nomM, 'PPA Nominativ Plural (m./f.)'],
-                    [d.pl.gen, 'PPA Genitiv Plural'], [d.pl.dat, 'PPA Dativ Plural'],
-                    [d.pl.akkM, 'PPA Akkusativ Plural (m./f.)'], [d.pl.abl, 'PPA Ablativ Plural']
-                ];
-                ppaSlots.forEach(([form, label]) => slots.push({ form, label, weight: FORM_WEIGHT.niedrig, merkmale: {
-                    art: 'PPA', modus: 'PPA', tempus: null, genus: null, person: null,
-                    numerus: /Plural/.test(label) ? 'Plural' : 'Singular',
-                    kasus: (label.match(/(Nominativ|Genitiv|Dativ|Akkusativ|Ablativ)/) || [])[1] || null
-                } }));
-            }
-
-            // --- Konjunktiv (4 Tempora x Aktiv/Passiv) ---
-            if (VerbEngine.isKonjunktivKnown('Präsens', maxSelectedLesson) || VerbEngine.isKonjunktivKnown('Imperfekt', maxSelectedLesson)) {
-                ['Präsens', 'Imperfekt', 'Perfekt', 'Plusquamperfekt'].forEach(t => {
-                    if (!VerbEngine.isKonjunktivKnown(t, maxSelectedLesson)) return;
-                    ['Aktiv', 'Passiv'].forEach(g => {
-                        if (g === 'Passiv' && !passivKnown) return;
-                        if (!VerbEngine.isGenusApplicable(verbObj, g)) return;
-                        if ((t === 'Perfekt' || t === 'Plusquamperfekt') && g === 'Aktiv' && !verbObj.perfect) return;
-                        if ((t === 'Perfekt' || t === 'Plusquamperfekt') && g === 'Passiv' && !verbObj.ppp && verbObj.gram_class !== 'Deponens' && verbObj.latin !== 'fierī') return;
-                        let forms;
-                        try { forms = VerbEngine.getSubjunctiveForms(verbObj, t, g); } catch (e) { return; }
-                        const tLabel = t === 'FuturI' ? 'Futur I' : t;
-                        const weight = (t === 'Perfekt' || t === 'Plusquamperfekt') && g === 'Passiv' ? FORM_WEIGHT.selten : FORM_WEIGHT.niedrig;
-                        forms.forEach((form, i) => {
-                            if (bekanntePersonen.indexOf(i) === -1) return;
-                            let label = `Konjunktiv, ${persons[i]}, ${tLabel}`;
-                            if (passivKnown && g === 'Passiv') label += ', Passiv';
-                            slots.push({ form, label, weight, merkmale: {
-                                art: 'finit', modus: 'Konjunktiv', tempus: t, genus: g,
-                                person: PERSON_NR[i], numerus: NUMERUS_VON[i]
-                            } });
-                        });
-                    });
-                });
-            }
-
-            // --- Gerundium / Gerundivum ---
-            // Getrennt gestaffelt: Gerundium kommt in T2, das Gerundivum erst in T3.
-            if (VerbEngine.isGerundiveApplicable(verbObj)) {
-                if (VerbEngine.isGerundiumKnown(maxSelectedLesson)) {
-                    const g = VerbEngine.getGerundium(verbObj);
-                    [['gen', 'Genitiv'], ['dat', 'Dativ'], ['akk', 'Akkusativ'], ['abl', 'Ablativ']].forEach(([k, name]) => {
-                        slots.push({ form: g[k], label: 'Gerundium ' + name, weight: FORM_WEIGHT.selten, merkmale: {
-                            art: 'Gerundium', modus: 'Gerundium', tempus: null, genus: null,
-                            person: null, numerus: 'Singular', kasus: name
-                        } });
-                    });
-                }
-
-                if (VerbEngine.isGerundivumKnown(maxSelectedLesson)) {
-                    const gd = VerbEngine.getGerundivumDeclension(verbObj);
-                    [[gd.sg.nom, 'Nominativ', 'Singular'], [gd.sg.akk, 'Akkusativ', 'Singular'],
-                     [gd.pl.nom, 'Nominativ', 'Plural']].forEach(([form, kasus, numerus]) => {
-                        slots.push({ form, label: 'Gerundivum ' + kasus + ' ' + numerus, weight: FORM_WEIGHT.selten, merkmale: {
-                            art: 'Gerundivum', modus: 'Gerundivum', tempus: null, genus: null,
-                            person: null, numerus, kasus
-                        } });
-                    });
-                }
-            }
-
-            return slots;
+            return buildRoundFromSlots(verbSlots(verbObj),
+                                       gameMode === "passiv" ? istPassivform : null);
         }
 
         function startDefense() {
             if (activePool.length === 0) {
                 alert("Fehler: Kein Vokabelpool ausgewählt!"); return;
+            }
+
+            /* Die Lektionssperre des Passiv-Modus steht VOR dem Topfbau - sie
+               braucht keinen Topf, und so bleibt nach einer Ablehnung auch
+               nichts halb Aufgebautes stehen. Stand sie weiter unten, war
+               targetPool schon gefüllt, obwohl die Runde nie startete; gefunden
+               vom Test, der genau das geprüft hat.
+               Die Zahl kommt aus verbEngine.js und soll nur dort stehen. */
+            if (gameMode === 'passiv') {
+                const abL = VerbEngine.TEMPUS_LESSON_PASSIV['Präsens'];
+                if (maxSelectedLesson < abL) {
+                    alert("Das Passiv kommt in Lektion " + abL + " dran.\n\n" +
+                          "Wähle bitte Lektionen bis mindestens " + abL + " aus - oder übe solange alle Verbformen gemischt.");
+                    return;
+                }
             }
 
             if (gameMode === 'noun') {
@@ -600,6 +566,65 @@
                 }
             }
 
+            /* Die zweite Bedingung des Passiv-Modus (die erste, die Lektion,
+               steht ganz oben): Der Topf muss Verben enthalten, die ein Passiv
+               überhaupt bilden können. Geprüft wird HIER, nicht mitten im Lauf -
+               dasselbe Muster wie bei den Verbformen oben und bei ViaRomanas
+               Ablativ-Modus: Lieber vorher sagen, dass die Auswahl nicht passt,
+               als mittendrin stehenbleiben. */
+            if (gameMode === 'passiv') {
+                /* Nicht jedes Verb taugt: Manche haben gar keine Passivform
+                      (posse; im Perfekt fehlt ohne PPP die Grundlage), und manche
+                      bilden zwar Formen, aber keine, die etwas heissen - siehe
+                      kannPersoenlichesPassiv(). Gemessen bei L15 bleiben von 151
+                      Verben 103 übrig. Ohne den Filter zöge weightedPick eines der
+                      anderen, und buildVerbRound hätte nichts zu fragen oder fragte
+                      nach „venīmur".
+
+                      Deponentien bleiben ebenfalls draußen (ab L31). Ihre Formen
+                      SIND passiv, ihre Bedeutung ist aktiv - in einem Modus, der
+                      gerade das Passiv einübt, ist das die eine Form, die das
+                      Falsche beibringt. Wer Deponentien üben will, nimmt den
+                      gemischten Verbmodus.
+
+                      Seit Oktober 2026 gibt der KATALOG schon keine unmöglichen
+                      Passivformen mehr aus (siehe hatPassivFormen in formen.js) -
+                      kannPersoenlichesPassiv ist hier also doppelt gemoppelt und
+                      bleibt trotzdem stehen: Die Deponenten-Zeile darüber ist die
+                      Entscheidung DIESES Modus, und beide zusammen sagen, was er
+                      will. Der Katalog sagt, welche Formen es gibt; der Modus
+                      sagt, welche Verben er üben will. */
+                targetPool = targetPool.filter(v =>
+                    v.gram_class !== 'Deponens' && v.latin !== 'fierī' &&
+                    kannPersoenlichesPassiv(v) &&
+                    verbSlots(v).some(istPassivform));
+                if (targetPool.length < 4) {
+                    alert("In dieser Lektionsauswahl gibt es noch zu wenige Verben mit Passivformen.\n\n" +
+                          "Wähle bitte weitere Lektionen aus.");
+                    return;
+                }
+            }
+
+            /* Nur Wörter, aus denen sich überhaupt eine saubere Frage bauen
+               lässt. Bis L5 kennt die Nomenseite nur Nominativ und Akkusativ;
+               ein Neutrum (officium: Nom.Sg. = Akk.Sg.) oder ein Wort der
+               konsonantischen Deklination (pater: Nom.Pl. = Akk.Pl.) gibt dann
+               keine vier unterscheidbaren Antworten her. Gemessen traf das bei
+               "nur L2" 10 von 23 Nomen, bei "bis L5" 19 von 44.
+               Geprüft wird HIER, nicht mitten im Spiel - dasselbe Muster wie
+               bei den Verbformen und beim Passiv-Modus. */
+            const brauchbar = targetPool.filter(w => {
+                try { return !!rundeFuer(w); } catch (e) { return false; }
+            });
+            if (brauchbar.length < 4) {
+                alert("In dieser Lektionsauswahl gibt es zu wenige Wörter, die sich eindeutig bestimmen lassen.\n\n" +
+                      "Solange nur Nominativ und Akkusativ bekannt sind, haben viele Wörter gleichlautende Formen " +
+                      "(pater/patrēs, officium/officia) - dafür lassen sich keine vier verschiedenen Antworten bilden.\n\n" +
+                      "Bitte wähle weitere Lektionen aus.");
+                return;
+            }
+            targetPool = brauchbar;
+
             currentWaveIdx = 0;
             wallHealth = 100;
             LudiReview.zuruecksetzen(wdh);
@@ -623,9 +648,26 @@
                 currentTargetObj = forced.targetObj;
                 currentRound = forced.round;
             } else {
-                // Normaler Modus: gewichtete Auswahl nach Ampel-Level (rote Wörter häufiger)
-                currentTargetObj = LudiProgress.weightedPick(targetPool);
-                currentRound = gameMode === 'noun' ? buildNounRound(currentTargetObj) : buildVerbRound(currentTargetObj);
+                /* Normaler Modus: gewichtete Auswahl nach Ampel-Level (rote Wörter
+                   häufiger). Taugt ein Wort nicht für vier unterscheidbare
+                   Antworten, wird ein anderes gezogen - buildRoundFromSlots gibt
+                   dafür null zurück, statt die Frage mit einem Doppelgänger
+                   aufzufüllen. startDefense() hat den Topf zwar schon gesiebt,
+                   aber nicht jede FORM eines brauchbaren Wortes taugt. */
+                currentRound = null;
+                for (let versuch = 0; versuch < 25 && !currentRound; versuch++) {
+                    currentTargetObj = LudiProgress.weightedPick(targetPool)
+                                    || targetPool[Math.floor(Math.random() * targetPool.length)];
+                    currentRound = rundeFuer(currentTargetObj);
+                }
+                if (!currentRound) {
+                    // Kann nach dem Sieben in startDefense() nicht mehr vorkommen;
+                    // steht da, damit es auch dann so bleibt.
+                    alert("Für diese Lektionsauswahl lässt sich keine saubere Frage bauen. Bitte wähle weitere Lektionen.");
+                    document.getElementById('start-screen').style.display = '';
+                    document.getElementById('combat-box').style.display = 'none';
+                    return;
+                }
             }
 
             currentCorrectAnswer = currentRound.correctLabel;
@@ -700,12 +742,23 @@
             const unlock = LudiProgress.recordCategoryAttempt(category, isCorrect);
             if (unlock) AchievementToast.show(unlock);
 
+            /* Sieht eine andere Lesart genauso aus, wird sie GENANNT - sonst
+               bleibt unerklaert, warum "statua" hier der Ablativ sein soll.
+               Diese Lesart steht nie als falsche Antwort daneben (siehe
+               brauchbareDistraktoren); hier erfaehrt man, dass es sie gibt. */
+            const auch = (currentRound.auchLesbarAls || []);
+            const auchSatz = auch.length
+                ? `<br><br>Dieselbe Schreibung ist auch ${auch.length > 1 ? '' : 'der '}` +
+                  `<strong>${auch.join('</strong> und <strong>')}</strong>` +
+                  ` — im Text siehst du den Unterschied nicht, weil die Längen dort nicht stehen.`
+                : '';
+
             if (isCorrect) {
                 if (LudiReview.laeuft(wdh)) LudiReview.treffer(wdh);
                 selectedBtn.classList.add('correct');
                 fbTitle.innerText = "🛡️ ABGEWEHRT!";
                 fbTitle.style.color = "#4CAF50";
-                fbText.innerHTML = `Hervorragend! Die Form stammt von <strong>${currentTargetObj.latin}</strong> (${currentTargetObj.meaning}).<br><br>Das ist korrekt ${article} <strong>${currentCorrectAnswer}</strong>.`;
+                fbText.innerHTML = `Hervorragend! Die Form stammt von <strong>${currentTargetObj.latin}</strong> (${currentTargetObj.meaning}).<br><br>Das ist korrekt ${article} <strong>${currentCorrectAnswer}</strong>.${auchSatz}`;
             } else {
                 if (!LudiReview.laeuft(wdh)) {
                     LudiReview.merken(wdh, { targetObj: currentTargetObj, round: currentRound });
@@ -725,7 +778,7 @@
 
                 fbTitle.innerText = "💥 TREFFER!";
                 fbTitle.style.color = "#F44336";
-                fbText.innerHTML = `Achtung, die Mauer bröckelt!<br><br>Gesucht war ${article} <strong>${currentCorrectAnswer}</strong> ${wordTypeLabel} <strong>${currentTargetObj.latin}</strong>.`;
+                fbText.innerHTML = `Achtung, die Mauer bröckelt!<br><br>Gesucht war ${article} <strong>${currentCorrectAnswer}</strong> ${wordTypeLabel} <strong>${currentTargetObj.latin}</strong>.${auchSatz}`;
             }
         }
 

@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Aedificium Rōmānum - Villa</title>
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
+    <script src="review.js"></script>
     <script src="achievementToast.js"></script>
     <script src="lessonFilter.js"></script>
     <script src="nounEngine.js"></script>
@@ -22,17 +24,9 @@
             min-height: 100vh; padding: 15px;
         }
 
-        h1 {
-            color: var(--pompeji); font-family: var(--font-display);
-            text-transform: uppercase; font-size: 1.8rem; margin-bottom: 5px;
-            text-align: center; letter-spacing: 2px; text-shadow: 2px 2px 4px rgba(80, 60, 30, 0.22);
-        }
-
         .game-container {
-            width: 100%; max-width: 700px; background: var(--putz);
-            border: 4px solid var(--bronze); border-radius: 12px;
-            padding: 20px; box-shadow: 0 8px 25px rgba(80, 60, 30, 0.22);
-            position: relative; min-height: 500px; display: flex; flex-direction: column;
+            max-width: 700px;
+            min-height: 500px;   /* die Baustufen brauchen Hoehe */
         }
 
         /* Bauplatz der Villa: vollformatiges Bild pro Baustufe */
@@ -56,33 +50,8 @@
         .q-text { font-family: var(--font-display); font-size: 1.25rem; color: var(--ink); font-weight: bold; line-height: 1.4; }
         .q-highlight { color: var(--pompeji); font-size: 1.4rem; display: block; margin-top: 5px; }
 
-        .options-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; flex-grow: 1; }
-
-        .build-btn {
-            background: var(--putz-hell); border: 2px solid var(--bronze); color: var(--ink);
-            padding: 16px 5px; font-size: 1.1rem; font-weight: bold; border-radius: 8px;
-            cursor: pointer; transition: background 0.1s; text-align: center;
-            touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-        }
-        .build-btn:not(:disabled):active { background: var(--wand); }
-
-        .correct { background: var(--richtig) !important; border-color: #fff !important; color: #fff; }
-        .wrong { background: var(--falsch) !important; border-color: #fff !important; color: #fff; }
-
-        /* Overlays */
-        .overlay-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(244, 236, 219, 0.97); border-radius: 8px;
-            display: none; flex-direction: column; align-items: center; justify-content: center;
-            padding: 20px; text-align: center; z-index: 10;
-        }
-        
-        .main-btn {
-            background-color: var(--pompeji); color: var(--marmor);
-            font-family: var(--font-display); font-weight: bold; padding: 15px 40px;
-            border: none; border-radius: 30px; font-size: 1.2rem; cursor: pointer; text-transform: uppercase;
-            box-shadow: 0 5px 15px rgba(212, 175, 55, 0.3); touch-action: manipulation; margin-top: 20px;
-        }
+        /* Aussehen steht in theme.css - hier nur der Abstand nach oben. */
+        .main-btn { margin-top: 20px; }
 
         .notice-box { line-height: 1.5; max-width: 500px; }
         /* Emblem über der Überschrift, nach dem Vorbild der Trophäenseite:
@@ -100,7 +69,7 @@
     <div class="saeule-rechts" aria-hidden="true"></div>
 
     <img class="emblem" src="assets/ui/amphore.png" alt="" aria-hidden="true">
-    <h1>Aedificium Rōmānum</h1>
+    <h1 class="seiten-titel">Aedificium Rōmānum</h1>
     <div style="font-family: var(--font-display); font-style: italic; color: var(--ink-soft); margin-bottom: 15px; text-align: center;">
         KNG-Kongruenz: Meistere die Adjektive!
     </div>
@@ -124,15 +93,17 @@
                 <button class="main-btn" id="btn-start-i">konsonantische Deklination (ab Lektion 15)</button>
                 <button class="main-btn" id="btn-start-mixed">Gemischt</button>
             </div>
-            <a href="index.html" class="main-btn" style="background: var(--wand-tief); color: var(--ink); font-size: 0.9rem; padding: 10px 20px;">Zurück zum Menü</a>
+            <a href="index.html" class="main-btn zweitrangig">Zurück zum Menü</a>
         </div>
 
         <!-- Endbildschirm -->
         <div class="overlay-screen" id="end-screen">
             <h2 style="font-family: var(--font-display); color: var(--pompeji); font-size: 2.5rem; margin-bottom: 10px;">OPUS PERFECTUM!</h2>
             <p style="font-size: 1.2rem; max-width: 500px; line-height: 1.6;">Die Villa erstrahlt in vollem Glanz! Deine Beherrschung der KNG-Kongruenz ist wahrlich kaiserlich.</p>
+            <p id="end-extra" style="font-size: 1.05rem; max-width: 500px; line-height: 1.6; margin-top: 10px;"></p>
+            <button class="main-btn wiederholen" style="display:none;" id="btn-review">📚 Fehler wiederholen</button>
             <button class="main-btn" id="btn-restart">Neue Villa bauen</button>
-            <a href="index.html" class="main-btn" style="background: var(--wand-tief); color: var(--ink); font-size: 0.9rem; padding: 10px 20px;">Zurück zum Menü</a>
+            <a href="index.html" class="main-btn zweitrangig">Zurück zum Menü</a>
         </div>
 
         <!-- Spielfeld -->
@@ -268,6 +239,17 @@
         const totalStages = 6;
         let currentCorrectAnswer = "";
         let roundLocked = false;
+
+        /* Die feste zweite Runde: Was danebenging, kommt am Ende noch einmal -
+           EIN Durchgang, nicht so lange, bis es sitzt. Sie zaehlt NICHT in den
+           Vokabelkasten (Entscheidung des Fachlehrers); die Achievement-Zaehler
+           laufen weiter.
+           Die Villa braucht dafuer etwas, was sie vorher nicht hatte: eine
+           Runde als Gegenstand. Frueher wurden Nomen, Kasus und Distraktoren
+           in nextQuestion() gewuerfelt und sofort in die Knoepfe geschrieben -
+           damit liess sich keine Frage ein zweites Mal stellen. */
+        let currentRound = null;
+        const wdh = LudiReview.neu();   // Buchfuehrung in review.js
         
         let nounPool = [];
         let adjPool = [];
@@ -290,6 +272,7 @@
             document.getElementById('btn-start-uo').addEventListener('click', function() { promptLessonsAndStart('uo'); });
             document.getElementById('btn-start-i').addEventListener('click', function() { promptLessonsAndStart('i'); });
             document.getElementById('btn-start-mixed').addEventListener('click', function() { promptLessonsAndStart('mixed'); });
+            document.getElementById('btn-review').addEventListener('click', startReview);
             document.getElementById('btn-restart').addEventListener('click', function() { promptLessonsAndStart(); });
             for(let i=0; i<4; i++) {
                 document.getElementById('opt' + i).addEventListener('click', function() { submitAnswer(i); });
@@ -322,6 +305,7 @@
             }
 
             currentStage = 0;
+            LudiReview.zuruecksetzen(wdh);
             updateProgressBar();
             document.getElementById('villa-image').style.display = 'none';
             document.getElementById('villa-placeholder').style.display = 'flex';
@@ -332,45 +316,61 @@
             nextQuestion();
         }
 
-        function nextQuestion() {
-            roundLocked = false;
-
-            let noun = nounPool[Math.floor(Math.random() * nounPool.length)];
-            let adj = adjPool[Math.floor(Math.random() * adjPool.length)];
-            currentVillaAdj = adj;
+        /* Frueher wurden Nomen, Kasus und Distraktoren hier gewuerfelt und
+           sofort in die Knoepfe geschrieben. Damit liess sich keine Frage ein
+           zweites Mal stellen - fuer die Wiederholungsrunde muss eine Runde
+           ein Gegenstand sein, den man aufheben kann. */
+        function baueRunde() {
+            const noun = nounPool[Math.floor(Math.random() * nounPool.length)];
+            const adj = adjPool[Math.floor(Math.random() * adjPool.length)];
 
             // Nur erlaubte Fälle (Nom, Gen, Akk) auswählen
             const faelle = erlaubteFaelle();
-            let caseIdx = faelle[Math.floor(Math.random() * faelle.length)];
-            let numIdx = Math.floor(Math.random() * erlaubteNumeri());
+            const caseIdx = faelle[Math.floor(Math.random() * faelle.length)];
+            const numIdx = Math.floor(Math.random() * erlaubteNumeri());
 
-            let nounGender = noun.middle.split(" ")[1] || "m.";
-            
-            let declinedNoun = declineNoun(noun, caseIdx, numIdx);
-            currentCorrectAnswer = declineAdjective(adj, nounGender, caseIdx, numIdx);
+            const nounGender = noun.middle.split(" ")[1] || "m.";
+            const declinedNoun = declineNoun(noun, caseIdx, numIdx);
+            const korrekt = declineAdjective(adj, nounGender, caseIdx, numIdx);
 
-            document.getElementById('q-text').innerHTML = `Finde die passende Form von <strong>${adj.latin}</strong> für:<br><span class="q-highlight">${declinedNoun} <span style="font-size:1rem; color: var(--ink-soft);">(${noun.latin}, ${noun.middle})</span></span>`;
-
-            // Intelligente Distraktoren: Gleiches Adjektiv, aber falsche KNG-Kombinationen (ebenfalls nur aus erlaubten Fällen)
-            let wrongPool = [];
+            // Intelligente Distraktoren: Gleiches Adjektiv, aber falsche
+            // KNG-Kombinationen (ebenfalls nur aus erlaubten Fällen)
+            const wrongPool = [];
             let safety = 0;
-            while(wrongPool.length < 3 && safety < 50) {
+            while (wrongPool.length < 3 && safety < 50) {
                 safety++;
-                let randCase = faelle[Math.floor(Math.random() * faelle.length)];
-                let randNum = Math.floor(Math.random() * erlaubteNumeri());
-                let randGen = ["m.", "f.", "n."][Math.floor(Math.random() * 3)];
-                
-                let fakeForm = declineAdjective(adj, randGen, randCase, randNum);
-                if(fakeForm !== currentCorrectAnswer && !wrongPool.includes(fakeForm)) {
+                const randCase = faelle[Math.floor(Math.random() * faelle.length)];
+                const randNum = Math.floor(Math.random() * erlaubteNumeri());
+                const randGen = ["m.", "f.", "n."][Math.floor(Math.random() * 3)];
+
+                const fakeForm = declineAdjective(adj, randGen, randCase, randNum);
+                if (fakeForm !== korrekt && !wrongPool.includes(fakeForm)) {
                     wrongPool.push(fakeForm);
                 }
             }
 
-            const finalOptions = [currentCorrectAnswer, ...wrongPool].sort(() => Math.random() - 0.5);
+            return {
+                adj: adj,
+                noun: noun,
+                declinedNoun: declinedNoun,
+                correct: korrekt,
+                options: [korrekt, ...wrongPool].sort(() => Math.random() - 0.5)
+            };
+        }
+
+        function nextQuestion(forced) {
+            roundLocked = false;
+
+            const r = forced || baueRunde();
+            currentRound = r;
+            currentVillaAdj = r.adj;
+            currentCorrectAnswer = r.correct;
+
+            document.getElementById('q-text').innerHTML = `Finde die passende Form von <strong>${r.adj.latin}</strong> für:<br><span class="q-highlight">${r.declinedNoun} <span style="font-size:1rem; color: var(--ink-soft);">(${r.noun.latin}, ${r.noun.middle})</span></span>`;
 
             for (let i = 0; i < 4; i++) {
                 const btn = document.getElementById('opt' + i);
-                btn.textContent = finalOptions[i];
+                btn.textContent = r.options[i];
                 btn.className = "build-btn";
                 btn.disabled = false;
             }
@@ -384,21 +384,31 @@
 
             const selectedBtn = document.getElementById('opt' + idx);
             const isCorrect = (selectedBtn.textContent === currentCorrectAnswer);
-            LudiProgress.recordVocabAttempt(currentVillaAdj.latin, isCorrect);
+            // Die Wiederholungsrunde zaehlt nicht in den Vokabelkasten.
+            if (!LudiReview.laeuft(wdh)) LudiProgress.recordVocabAttempt(currentVillaAdj.latin, isCorrect);
 
+            // Der Zaehler laeuft in der Wiederholung weiter - Absicht, kein Vergessen:
+            // Trophaeen zaehlen Fleiss, der Vokabelkasten steuert die Auswahl.
             // Das Spiel übt genau eine Sache, unabhängig vom gewählten Adjektiv-Modus.
             const unlock = LudiProgress.recordCategoryAttempt('KNG-Kongruenz', isCorrect);
             if (unlock) AchievementToast.show(unlock);
 
             if (isCorrect) {
                 selectedBtn.classList.add('correct');
-                currentStage++;
-                updateProgressBar();
-                document.getElementById('villa-placeholder').style.display = 'none';
-                const img = document.getElementById('villa-image');
-                img.style.display = 'block';
-                img.src = 'assets/villa/villa_stage_' + currentStage + '.jpg';
+                if (LudiReview.laeuft(wdh)) {
+                    LudiReview.treffer(wdh);
+                } else {
+                    // Die Villa waechst nur im Spiel, nicht in der Wiederholung -
+                    // sonst waere sie am Ende zweimal fertig.
+                    currentStage++;
+                    updateProgressBar();
+                    document.getElementById('villa-placeholder').style.display = 'none';
+                    const img = document.getElementById('villa-image');
+                    img.style.display = 'block';
+                    img.src = 'assets/villa/villa_stage_' + currentStage + '.jpg';
+                }
             } else {
+                LudiReview.merken(wdh, currentRound);
                 selectedBtn.classList.add('wrong');
                 for (let i = 0; i < 4; i++) {
                     if (document.getElementById('opt' + i).textContent === currentCorrectAnswer) {
@@ -408,13 +418,42 @@
             }
 
             setTimeout(() => {
-                if (currentStage >= totalStages) {
+                if (LudiReview.laeuft(wdh)) {
+                    const naechsteRunde = LudiReview.naechste(wdh);
+                    if (naechsteRunde) nextQuestion(naechsteRunde);
+                    else endReview();
+                } else if (currentStage >= totalStages) {
                     LudiProgress.saveGameResult('villa', currentStage, totalStages);
-                    document.getElementById('end-screen').style.display = 'flex';
+                    zeigeEndbildschirm();
                 } else {
                     nextQuestion();
                 }
             }, 1200);
+        }
+
+        function zeigeEndbildschirm() {
+            const reviewBtn = document.getElementById('btn-review');
+            reviewBtn.style.display = LudiReview.anzahl(wdh) ? 'inline-block' : 'none';
+            if (LudiReview.anzahl(wdh)) reviewBtn.innerText =
+                `📚 ${LudiReview.anzahl(wdh)} ${LudiReview.anzahl(wdh) === 1 ? 'falsche Form' : 'falsche Formen'} wiederholen`;
+            document.getElementById('end-extra').innerText = '';
+            document.getElementById('end-screen').style.display = 'flex';
+        }
+
+        /* Feste zweite Runde: EIN Durchgang durch die Fehler, dann Schluss. */
+        function startReview() {
+            const ersteRunde = LudiReview.start(wdh);
+
+            document.getElementById('end-screen').style.display = 'none';
+            nextQuestion(ersteRunde);
+        }
+
+        function endReview() {
+            const bilanz = LudiReview.beenden(wdh);
+            document.getElementById('btn-review').style.display = 'none';
+            document.getElementById('end-extra').innerHTML =
+                `Du hast alle <strong>${bilanz.gesamt}</strong> zuvor falschen Formen nochmal geübt und dabei <strong>${bilanz.richtig}</strong> davon jetzt richtig bestimmt.<br>Was wieder daneben ging, bleibt in deinem Vokabelkasten auf Rot.`;
+            document.getElementById('end-screen').style.display = 'flex';
         }
 
         function updateProgressBar() {

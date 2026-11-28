@@ -4,9 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Gladiatoren-Duell - Split-Screen</title>
+    <script src="fehlerbanner.js"></script>
+    <script src="zoomsperre.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
-    <script src="achievementToast.js"></script>
+    <script src="review.js"></script>
+    <script src="bedeutung.js"></script>
+    <!-- achievementToast.js ist hier BEWUSST nicht eingebunden: Das Duell
+         verbucht keine Kategorien mehr, es kann also gar keine Trophaee
+         freischalten (siehe playerClick). Eine Einbindung, die niemand
+         benutzt, sieht aus als waere die Sache geregelt - dieselbe Lehre wie
+         bei den toten Regeln in theme.css. -->
     <script src="lessonFilter.js"></script>
     <link rel="stylesheet" href="theme.css">
     <style>
@@ -46,6 +54,13 @@
             flex-direction: column;
             overflow: hidden;
             -webkit-user-select: none;
+            /* Doppeltippen ist der zweite Weg, die Seite zu vergrössern - und
+               in einem Spiel, in dem zwei Leute auf Knöpfe hämmern, kommt es
+               von selbst zustande. `manipulation` nimmt dem Browser genau das
+               ab und lässt alles andere (auch das Rollen im Lektionsfenster)
+               in Ruhe. Das Aufziehen mit zwei Fingern deckt es NICHT ab -
+               dafür stehen die gesture*-Ereignisse im JavaScript. */
+            touch-action: manipulation;
         }
 
         .divider {
@@ -130,14 +145,11 @@
             display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
         }
 
+        /* Aussehen steht in theme.css. Hier nur die Maße: Das Duell stapelt
+           zwei Spielfelder übereinander und rechnet die Dichte selbst aus. */
         .arena-btn {
-            background: var(--putz); border: 2px solid var(--bronze);
-            color: var(--ink);
             padding: calc(clamp(5px, 1.7vh, 12px) * var(--dichte)) 4px;
             font-size: calc(clamp(0.78rem, 2vh, 1rem) * var(--dichte));
-            font-weight: bold;
-            border-radius: 6px; cursor: pointer; text-align: center;
-            touch-action: manipulation; -webkit-tap-highlight-color: transparent;
         }
         .arena-btn:not(:disabled):active { background: var(--wand); }
 
@@ -152,20 +164,10 @@
         .flash-correct { background-color: var(--richtig) !important; color: #fff; }
         .flash-wrong { background-color: var(--falsch) !important; color: #fff; }
 
-        .end-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(244, 236, 219, 0.97); display: none; flex-direction: column;
-            align-items: center; justify-content: center; z-index: 100; text-align: center; padding: 20px;
-        }
 
         .end-title { font-family: var(--font-display); font-size: 2.2rem; color: var(--pompeji); margin-bottom: 15px; }
-        .end-btn {
-            background-color: var(--pompeji); color: var(--marmor);
-            font-family: var(--font-display); font-weight: bold; padding: 12px 35px;
-            border: none; border-radius: 20px; font-size: 1.2rem; cursor: pointer;
-            text-transform: uppercase; text-decoration: none; margin-top: 15px; display: inline-block;
-            touch-action: manipulation;
-        }
+        /* Aussehen steht in theme.css - hier nur der Abstand nach oben. */
+        .end-btn { margin-top: 15px; }
     </style>
 </head>
 <body>
@@ -218,9 +220,12 @@
     <div class="end-screen" id="end-overlay">
         <div class="end-title" id="end-winner-text">SIEG!</div>
         <p style="font-size: 1.2rem; margin-bottom: 20px;">Die Arena erzittert vor eurem Ruhm.</p>
+        <p id="end-extra" style="font-size: 1.05rem; max-width: 520px; line-height: 1.6; margin-bottom: 20px;"></p>
+        <button class="end-btn wiederholen" style="display:none;" id="btn-review">📚 Fehler wiederholen</button>
+        <br>
         <button class="end-btn" id="btn-restart">Nächstes Duell</button>
         <br>
-        <a href="index.html" class="end-btn" style="background: var(--wand-tief); color: var(--ink); font-size: 0.9rem; padding: 8px 20px;">Zurück zur Übersicht</a>
+        <a href="index.html" class="end-btn zweitrangig">Zurück zur Übersicht</a>
     </div>
 
     <script>
@@ -229,9 +234,22 @@
         let currentDuelItem = null;
         let currentQType = 0;   // 0 = Bedeutung, 1 = Formen, 2 = Klassen (fuer die Achievement-Kategorie)
 
-        // Gleiche Zuordnung wie in Circus Maximus, damit Bedeutungsfragen aus beiden
-        // Spielen auf dieselben Zähler einlaufen.
-        const WORTART_CATEGORY = { noun: 'Substantiv', verb: 'Verb', adjective: 'Adjektiv' };
+        /* Die feste zweite Runde nach dem Duell: Die Fragen, bei denen
+           danebengegriffen wurde, kommen noch einmal - EIN Durchgang. Sie
+           zaehlt NICHT in den Vokabelkasten (Entscheidung des Fachlehrers);
+           die Achievement-Zaehler laufen weiter.
+
+           Im Duell ist "der Fehler" nicht der Fehler EINER Person: Beide sehen
+           dieselbe Frage, und wer zuerst tippt, antwortet fuer die Runde. Die
+           Wiederholung laeuft deshalb genauso - wer zuerst tippt, antwortet -,
+           aber ohne Herzen und ohne Countdown: Das Duell ist entschieden, hier
+           geht es nur noch ums Nachschauen.
+
+           Gemerkt wird die ganze Frage, nicht nur das Wort: Zu einem Wort baut
+           nextRound() je nach Zufall eine Bedeutungs-, Formen- oder
+           Klassenfrage, und wiederholt werden soll die, die danebenging. */
+        const wdh = LudiReview.neu();   // Buchfuehrung in review.js
+
         let countdownInterval = null;
         let activePool = [];
         let maxSelectedLesson = 0;
@@ -257,55 +275,72 @@
               und sogar ein versehentliches Aufziehen per Pinch-Geste. 100dvh
               kennt ältere iPads nicht, innerHeight kennt den Zoom nicht.
            2. Danach wird geprüft, ob der Inhalt einer Hälfte wirklich
-              hineinpasst. Wenn nicht, sinkt --dichte in kleinen Schritten, bis
-              er es tut. Damit ist es gleichgültig, wie hoch der Bildschirm ist,
-              wie lang die Antworten sind oder wie gross die Schrift steht.
+              hineinpasst - und zwar auch gegen den Fensterrand. Wenn nicht,
+              sinkt --dichte in kleinen Schritten, bis er es tut. Damit ist es
+              gleichgültig, wie hoch der Bildschirm ist, wie lang die Antworten
+              sind oder wie gross die Schrift steht.
+           3. Beides läuft in BEIDE Richtungen. Eine Messung, die nur schrumpfen
+              darf, ist nach der ersten Drehung veraltet und bleibt es.
 
            Ohne JavaScript bleibt das CSS mit seinen vh-Werten als Rückfall. */
         /* Die kleinste Höhe nehmen, die das Gerät nennt. iOS meldet je nach
            Zustand der Safari-Leisten verschiedene Werte; wer sich auf einen
            verlässt, baut die Seite irgendwann 120 px zu hoch - genau das ist im
            Unterricht passiert. Die kleinste ist immer die sichere. */
-        /* Wenn visualViewport eine KLEINERE Höhe meldet als innerHeight, kennt der
-           Browser den Unterschied zwischen Bildschirm und sichtbarem Bereich - dann
-           ist die Messung verlässlich und wird genau übernommen.
-           Melden beide dasselbe, weiss die Seite nicht, ob eine Browserleiste im
-           Weg ist. Auf einem Tastatur-Rechner ist das richtig so; auf einem
-           Tablet fast nie - dort steht praktisch immer eine Leiste im Bild, und
-           die Seite baut sich dann um deren Höhe zu hoch. Genau das ist auf den
-           iPads passiert, in Chrome sogar trotz svh.
-           Deshalb: Auf Geräten mit Touch in diesem Fall einen Sicherheitsabzug
-           nehmen. Ein schmaler Streifen Hintergrund unten ist der kleinere
-           Schaden gegenüber einer Knopfreihe, an die niemand herankommt. */
-        const LEISTEN_ABZUG = 0.08;   // 8 % - deckt die Leiste von Safari wie Chrome
+        /* Hier stand ein pauschaler Abzug von 8 %, immer dann, wenn das Gerät
+           Touch kennt und visualViewport dasselbe meldet wie innerHeight. Die
+           Annahme dahinter: In diesem Fall könne die Seite nicht wissen, ob eine
+           Browserleiste im Weg steht. Sie ist falsch. Auf iOS zieht innerHeight
+           die Safari-Leisten BEREITS ab, genau wie visualViewport - dass beide
+           übereinstimmen, ist dort der Normalfall und kein Zeichen von
+           Unsicherheit. Zu hoch gemacht hat die Seite nie innerHeight, sondern
+           die CSS-Einheit vh, und die ist mit svh längst abgelöst.
+           Der Abzug hat deshalb nur gekostet: auf dem iPad quer 65 px, hoch
+           86 px Spielfläche, ohne dass eine Leiste im Weg war (gemessen).
+           Was trotzdem aus dem Bild ragt, fängt die Dichte-Schleife unten ab -
+           die prüft seitdem gegen den FENSTERRAND. Das ist der Unterschied
+           zwischen vorsorglich verschenken und nachmessen. */
+        /* Solange jemand AUFGEZOGEN hat, wird nicht gemessen.
+           Zwei Finger auf dem Schirm sind in diesem Spiel der Normalfall: Zwei
+           Leute spielen gleichzeitig, eine oben, eine unten. Safari liest das
+           leicht als Aufziehen - und user-scalable=no im viewport-Tag hilft
+           dagegen nicht, iOS ignoriert es seit Version 10.
+           Beim Aufziehen meldet visualViewport die VERGRÖSSERTE Sicht, also
+           eine kleinere Höhe: bei doppelter Vergrösserung die halbe. Wer die
+           für die Bildschirmhöhe hält, baut das Spiel mitten im Zug zusammen.
+           Gemessen bei 810 px Schirm: 405 px bei 2x, 270 px bei 3x. Genau das
+           war als "wenn die Schüler zoomen, geht das Spiel kaputt" gemeldet.
+           Der Platz ändert sich beim Aufziehen aber gar nicht - nur der
+           Ausschnitt, durch den man schaut. Es gibt also nichts neu zu rechnen,
+           und die zuletzt gute Höhe bleibt stehen. */
+        let letzteGuteHoehe = 0;
 
         function sichtbareHoehe() {
+            const vv = window.visualViewport;
+            if (vv && vv.scale > 1.01) return 0;   // aufgezogen: nicht messen
             const kandidaten = [];
-            const vv = window.visualViewport ? window.visualViewport.height : null;
-            if (vv) kandidaten.push(vv);
+            if (vv) kandidaten.push(vv.height);
             if (document.documentElement) kandidaten.push(document.documentElement.clientHeight);
             kandidaten.push(window.innerHeight);
             const brauchbar = kandidaten.filter(function (h) { return h > 200; });
             if (!brauchbar.length) return 0;
-
-            let hoehe = Math.min.apply(null, brauchbar);
-
-            const meldetUnterschied = vv && (window.innerHeight - vv) > 2;
-            const tippgeraet = (navigator.maxTouchPoints || 0) > 0;
-            if (!meldetUnterschied && tippgeraet) hoehe = hoehe * (1 - LEISTEN_ABZUG);
-
-            return Math.round(hoehe);
+            letzteGuteHoehe = Math.round(Math.min.apply(null, brauchbar));
+            return letzteGuteHoehe;
         }
 
         function passeAnGeraet() {
-            /* Nur VERKLEINERN, nie vergrössern. Das CSS setzt mit 100svh bereits
-               die sichere Höhe; wenn die Messung einen grösseren Wert liefert -
-               und genau das tut iOS, solange die Safari-Leisten eingeklappt sind -
-               darf sie ihn nicht überschreiben. Vorher hat das JavaScript die
-               gute CSS-Höhe durch die schlechte gemessene ersetzt. */
+            /* In BEIDE Richtungen. Hier stand "nur verkleinern, nie vergrössern",
+               und damit blieb die einmal gesetzte Höhe für immer stehen: Wer das
+               iPad von quer auf hoch drehte, behielt die 745 px des Querformats
+               auf einem 1080 px hohen Schirm. Gemessen blieben 335 px - 31 % des
+               Bildes - leere Wand, und beide Hälften klebten oben zusammen.
+               Genau das war als "das Format stimmt nicht" gemeldet.
+               Eine Höhe, die der sichtbaren folgt, kann nicht veralten. Eine, die
+               nur fallen darf, veraltet bei der ersten Drehung und kommt nie
+               wieder zurück, weil es keinen Weg nach oben gibt. */
             const hoehe = sichtbareHoehe();
             const jetzt = document.body.clientHeight;
-            if (hoehe > 200 && hoehe < jetzt) document.body.style.height = hoehe + 'px';
+            if (hoehe > 200 && Math.abs(hoehe - jetzt) > 2) document.body.style.height = hoehe + 'px';
 
             /* Falls das Dokument zwischenzeitlich zu hoch war und verschoben
                wurde, wieder nach oben holen. Sonst bleibt die obere Hälfte hinter
@@ -325,10 +360,21 @@
             // Inhalt längst heraushängt.
             // Und in BEIDE Richtungen: Spieler 1 steht auf dem Kopf, bei ihm
             // wandert die Knopfreihe nach oben aus dem Bild.
+            // Gemessen wird gegen die eigene Hälfte UND gegen den Fensterrand.
+            // Der Fensterrand ist der Ersatz für den alten pauschalen Abzug:
+            // Statt vorsorglich 8 % zu verschenken, wird nur dann verdichtet,
+            // wenn eine Knopfreihe wirklich aus dem Bild ragt.
+            // Beim Aufziehen liefert sichtbareHoehe() absichtlich 0. Dann gilt
+            // die zuletzt gute Höhe - NICHT innerHeight, denn auch das meldet
+            // auf iOS die vergrösserte Sicht und würde den Inhalt grundlos
+            // zusammenstauchen.
+            const unterkante = sichtbareHoehe() || letzteGuteHoehe || window.innerHeight;
             const ueberstand = () => zonen.reduce((max, z) => {
                 const zb = z.getBoundingClientRect();
                 const rb = z.querySelector('.answers-grid').getBoundingClientRect();
-                return Math.max(max, (zb.top + 8) - rb.top, rb.bottom - (zb.bottom - 8));
+                return Math.max(max,
+                    (zb.top + 8) - rb.top, rb.bottom - (zb.bottom - 8),
+                    8 - rb.top, rb.bottom - (unterkante - 8));
             }, 0);
 
             let dichte = 1;
@@ -341,6 +387,14 @@
                 wurzel.style.setProperty('--dichte', dichte.toFixed(2));
             }
         }
+        /* Das Aufziehen faengt zoomsperre.js ab - hier stand eine eigene
+           Fassung, in Scrinium eine zweite. Die Begruendung steht dort.
+           Was HIER bleiben muss: Die Messung oben darf sich vom Aufziehen
+           nicht umwerfen lassen (vv.scale > 1.01). Auf Android greifen die
+           gesture-Ereignisse naemlich nicht, und was man nicht verhindern
+           kann, darf einen wenigstens nicht umwerfen. Das Duell ist das
+           einzige Spiel, das seine Hoehe selbst ausrechnet. */
+
         window.addEventListener('resize', passeAnGeraet);
         window.addEventListener('orientationchange', function () { setTimeout(passeAnGeraet, 250); });
         if (window.visualViewport) {
@@ -362,12 +416,15 @@
            ob ein Gerät seine Ereignisse schickt. */
         setInterval(function () {
             const soll = sichtbareHoehe();
-            if (soll > 200 && soll < document.body.clientHeight - 2) passeAnGeraet();
+            // Auch hier beide Richtungen - ein Wachhund, der nur das Schrumpfen
+            // bemerkt, holt die Seite nach dem Drehen nie wieder auf volle Höhe.
+            if (soll > 200 && Math.abs(soll - document.body.clientHeight) > 2) passeAnGeraet();
         }, 500);
 
 
         window.onload = function() {
             passeAnGeraet();
+            document.getElementById('btn-review').addEventListener('click', startReview);
             document.getElementById('btn-restart').addEventListener('click', promptLessonsAndStart);
             for(let i=0; i<4; i++) {
                 document.getElementById(`p1-opt${i}`).addEventListener('click', function() { playerClick(1, i); });
@@ -399,6 +456,8 @@
                 return;
             }
             hp = { p1: 5, p2: 5 };
+            LudiReview.zuruecksetzen(wdh);
+            document.getElementById('btn-review').style.display = 'none';
             document.getElementById('end-overlay').style.display = 'none';
             document.getElementById('player1').classList.remove("flash-correct", "flash-wrong");
             document.getElementById('player2').classList.remove("flash-correct", "flash-wrong");
@@ -435,19 +494,51 @@
             }, 1000);
         }
 
+        /* Feste zweite Runde: EIN Durchgang durch die Fehler, ohne Herzen,
+           ohne Countdown. Wer zuerst tippt, antwortet - wie im Duell. */
+        function startReview() {
+            const ersteRunde = LudiReview.start(wdh);
+
+            if (countdownInterval) clearInterval(countdownInterval);
+            ["p1", "p2"].forEach(p => document.getElementById(`${p}-countdown`).style.display = "none");
+            document.getElementById('end-overlay').style.display = 'none';
+
+            nextRound(ersteRunde);
+        }
+
+        function endReview() {
+            const bilanz = LudiReview.beenden(wdh);
+            lockAllButtons(true);
+
+            document.getElementById('btn-review').style.display = 'none';
+            document.getElementById('end-winner-text').innerText = "📚 WIEDERHOLUNG GESCHAFFT!";
+            document.getElementById('end-extra').innerHTML =
+                `Ihr habt alle <strong>${bilanz.gesamt}</strong> zuvor verpatzten Fragen nochmal gesehen und dabei <strong>${bilanz.richtig}</strong> davon jetzt getroffen.<br>Was wieder daneben ging, bleibt im Vokabelkasten auf Rot.`;
+            document.getElementById('end-overlay').style.display = "flex";
+        }
+
         function translateType(type) {
             const types = { noun: "Substantiv", verb: "Verb", adjective: "Adjektiv", adverb: "Adverb", preposition: "Präposition", pronoun: "Pronomen", conjunction: "Konjunktion", other: "Partikel" };
             return types[type] || type;
         }
 
-        function nextRound() {
-            const item = activePool[Math.floor(Math.random() * activePool.length)];
+        function nextRound(forced) {
+            /* Die Sperre der zuletzt gezogenen Woerter - OHNE den
+               Vokabelkasten zu lesen, denn der gehoert dem Geraet und nicht
+               den beiden Spielenden (siehe playerClick und progress.js).
+               Vorher zog das Duell roh gleichverteilt, als einziges
+               Vokabelspiel ohne jede Sperre: Gemessen enthielten 81 % der
+               Partien in L24 dasselbe Wort zweimal, 6,5 % der Fragen direkt
+               hintereinander. Aus dem Unterricht gemeldet. */
+            const item = forced ? forced.item
+                : (LudiProgress.zieheOhneKasten(activePool)
+                   || activePool[Math.floor(Math.random() * activePool.length)]);
             currentDuelItem = item;
-            let allowedTypes = [0]; 
+            let allowedTypes = [0];
             if (item.type === "noun" || item.type === "verb") allowedTypes.push(1, 2);
             if (item.type === "adjective") allowedTypes.push(2);
 
-            const qType = allowedTypes[Math.floor(Math.random() * allowedTypes.length)];
+            const qType = forced ? forced.qType : allowedTypes[Math.floor(Math.random() * allowedTypes.length)];
             currentQType = qType;
             let questionText = "";
             let categoryText = "";
@@ -456,17 +547,19 @@
             if (qType === 0) {
                 categoryText = `🔮 Bedeutung — ${translateType(item.type)}`;
                 questionText = `Was bedeutet „${item.latin}“?`;
-                currentCorrectAnswer = item.meaning;
+                currentCorrectAnswer = LudiBedeutung.fuer(item, maxSelectedLesson);
 
-                wrongPool = activePool
-                    .filter(i => i.type === item.type && i.meaning !== currentCorrectAnswer)
-                    .map(i => i.meaning);
-
-                wrongPool = [...new Set(wrongPool)].sort(() => Math.random() - 0.5).slice(0, 3);
-                while (wrongPool.length < 3) {
-                    let fb = activePool[Math.floor(Math.random() * activePool.length)];
-                    if (fb.meaning !== currentCorrectAnswer && !wrongPool.includes(fb.meaning)) wrongPool.push(fb.meaning);
-                }
+                /* Die falschen Antworten dürfen nicht AUCH richtig sein -
+                   verglichen wurde vorher nur der Text, nicht der Sinn.
+                   Begründung in bedeutung.js. */
+                const alsText = v => LudiBedeutung.fuer(v, maxSelectedLesson);
+                /* Siehe bedeutung.js: Wortart zuerst, bei zu wenigen
+                   Artgenossen Oeffnung auf alles schon Bekannte, ein Platz
+                   bleibt der gewaehlten Lektion reserviert. Ohne die Oeffnung
+                   zeigt Lektion 24 fuer ein Nomen immer dieselben vier
+                   Bedeutungen. Das Zielwort bleibt in der Auswahl. */
+                wrongPool = LudiBedeutung.waehleFalsche(
+                    item, activePool, maxSelectedLesson, 3, alsText);
             } else if (qType === 1) {
                 if (item.type === "noun") {
                     categoryText = "🏛️ Genitiv & Geschlecht";
@@ -598,24 +691,53 @@
             lockAllButtons(true);
             const clickedBtn = document.getElementById(`p${playerNum}-opt${optIdx}`);
             const isCorrect = (clickedBtn.innerText === currentCorrectAnswer);
-            LudiProgress.recordVocabAttempt(currentDuelItem.latin, isCorrect);
 
-            // Bedeutungsfragen zählen auf die Wortart-Zähler ein - dieselbe Fähigkeit,
-            // die Circus Maximus abfragt. Formen- und Klassenfragen bekommen eigene.
-            const kategorie = currentQType === 0
-                ? WORTART_CATEGORY[currentDuelItem.type]
-                : (currentQType === 1 ? 'Grundformen' : 'Wortartklassen');
-            if (kategorie) {
-                const unlock = LudiProgress.recordCategoryAttempt(kategorie, isCorrect);
-                if (unlock) AchievementToast.show(unlock);
-            }
+            /* HIER WIRD ABSICHTLICH NICHTS VERBUCHT - weder der Vokabelkasten
+               noch die Kategorie-Zaehler. Entscheidung des Fachlehrers
+               (November 2026), und der Grund steckt in der Zeile darueber:
+               lockAllButtons(true) sperrt BEIDE Haelften, aufgemacht wird erst
+               wieder in showQuestion(). Je Frage antwortet also GENAU EINE der
+               beiden Personen - die schnellere -, und die andere kommt gar
+               nicht zu Wort.
+
+               Ein Duell laeuft ueber 5 bis 9 Fragen (fuenf Herzen, jede Frage
+               kostet genau eines). Das waren 5 bis 9 Eintraege in den EINEN
+               Kasten des Geraets, alle von der schnelleren Person. Wer schnell
+               und gut ist, schob damit Woerter auf Gruen - im Kasten der
+               langsameren Person, also genau die Woerter, die die braeuchte.
+               Und ihr eigenes Nichtwissen wurde nie verbucht, weil sie nicht
+               geklickt hat. Die Fehlerrichtung ist die unangenehme: Der Kasten
+               hoert auf, zu zeigen, was fehlt - das ist die eine Aufgabe, die
+               er hat.
+
+               WARUM BOMBA TROTZDEM SCHREIBEN DARF, obwohl das Geraet auch dort
+               herumgeht: Jede Person beantwortet ihre EIGENE Karte. Der Kasten
+               bekommt eine Mischung der Gruppe, aber niemandes falsche Antwort
+               tritt an die Stelle einer richtigen. Im Duell ist genau das der
+               Normalfall. Das Duell ist der Sonderfall, nicht Bomba.
+
+               Die Kategorie-Zaehler sind mitgegangen, obwohl sie nur Fleiss
+               messen und auf diesem Geraet wirklich zwei Leute gearbeitet
+               haben. Die Regel heisst jetzt: Ein Spiel ohne einzelne
+               Besitzerin verbucht nichts - wie Memoria und das Bingo, die
+               progress.js gar nicht erst einbinden.
+
+               WAS BLEIBT: die Wiederholungsrunde (LudiReview merkt sich, was
+               danebenging - das gehoert der Runde, nicht einer Person) und
+               ein Vermerk am Matchende, dass dieses Spiel gespielt wurde
+               (markiereGespielt, fuer "Weitgereist"). */
+            if (!isCorrect && !LudiReview.laeuft(wdh)) LudiReview.merken(wdh, { item: currentDuelItem, qType: currentQType });
+            if (isCorrect && LudiReview.laeuft(wdh)) LudiReview.treffer(wdh);
+
             let winnerZone = playerNum === 1 ? "player1" : "player2";
 
             if (isCorrect) {
-                if (playerNum === 1) hp.p2--; else hp.p1--;
+                // Im Duell kostet die Antwort Herzen - in der Wiederholung nicht,
+                // das Duell ist da entschieden.
+                if (!LudiReview.laeuft(wdh)) { if (playerNum === 1) hp.p2--; else hp.p1--; }
                 document.getElementById(winnerZone).classList.add("flash-correct");
             } else {
-                if (playerNum === 1) hp.p1--; else hp.p2--;
+                if (!LudiReview.laeuft(wdh)) { if (playerNum === 1) hp.p1--; else hp.p2--; }
                 document.getElementById(winnerZone).classList.add("flash-wrong");
             }
 
@@ -625,14 +747,35 @@
                 document.getElementById("player1").classList.remove("flash-correct", "flash-wrong");
                 document.getElementById("player2").classList.remove("flash-correct", "flash-wrong");
 
-                if (hp.p1 <= 0 || hp.p2 <= 0) endMatch();
-                else startCountdown(); 
+                if (LudiReview.laeuft(wdh)) {
+                    const naechsteRunde = LudiReview.naechste(wdh);
+                    // Ohne Countdown: Das Duell ist entschieden, hier geht es
+                    // ums Nachschauen, nicht um Schnelligkeit.
+                    if (naechsteRunde) nextRound(naechsteRunde);
+                    else endReview();
+                } else if (hp.p1 <= 0 || hp.p2 <= 0) endMatch();
+                else startCountdown();
             }, 1200);
         }
 
         function endMatch() {
+            /* Der EINZIGE Eintrag, den dieses Spiel hinterlaesst: dass es
+               gespielt wurde. Fuer "Weitgereist", die Breite zaehlt und nicht
+               Koennen. Keine Lernquote - die hat das Duell nicht, deshalb
+               traegt seine Karte im Hauptmenue auch kein Fortschrittsband.
+               Am Matchende und nicht beim Start, wie in allen anderen
+               Spielen; endReview() ruft es NICHT noch einmal, sonst zaehlte
+               ein Duell mit Wiederholungsrunde doppelt. */
+            LudiProgress.markiereGespielt('duell');
+
             const overlay = document.getElementById('end-overlay');
             const winText = document.getElementById('end-winner-text');
+
+            const reviewBtn = document.getElementById('btn-review');
+            reviewBtn.style.display = LudiReview.anzahl(wdh) ? 'inline-block' : 'none';
+            if (LudiReview.anzahl(wdh)) reviewBtn.innerText =
+                `📚 ${LudiReview.anzahl(wdh)} ${LudiReview.anzahl(wdh) === 1 ? 'Frage' : 'Fragen'} wiederholen`;
+
             overlay.style.display = "flex";
 
             if (hp.p1 > hp.p2) {

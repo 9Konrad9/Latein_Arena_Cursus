@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Pendel! - Die Pendelmethode</title>
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
+    <script src="review.js"></script>
     <script src="achievementToast.js"></script>
     <script src="lessonFilter.js"></script>
     <script src="nounEngine.js"></script>
@@ -27,33 +29,10 @@
             padding: 15px;
         }
 
-        h1 {
-            color: var(--pompeji);
-            font-family: var(--font-display);
-            text-transform: uppercase;
-            font-size: 1.8rem;
-            margin-bottom: 5px;
-            text-align: center;
-            letter-spacing: 2px;
-            text-shadow: 2px 2px 4px rgba(80, 60, 30, 0.22);
-        }
-        .subtitle { font-family: var(--font-display); font-style: italic; color: var(--ink-soft); margin-bottom: 15px; text-align: center; }
-
         .game-container {
-            width: 100%;
             max-width: 700px;
-            background: var(--putz);
-            border: 4px solid var(--bronze);
-            border-radius: 12px;
-            padding: 25px;
-            box-shadow: 0 8px 25px rgba(80, 60, 30, 0.22);
-            position: relative;
-            min-height: 480px;
-            display: flex;
-            flex-direction: column;
         }
 
-        .start-screen { text-align: center; padding: 10px; }
 
 
         .round-number { text-align: center; font-size: 0.9rem; color: var(--ink-soft); margin-bottom: 6px; letter-spacing: 1px; }
@@ -105,14 +84,6 @@
             font-size: 0.95rem; color: var(--ink-soft); text-align: center; display: none;
         }
 
-        .feedback-overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(244, 236, 219, 0.96); border-radius: 12px;
-            display: none; flex-direction: column; align-items: center; justify-content: center;
-            padding: 25px; text-align: center; z-index: 10;
-        }
-        .feedback-title { font-family: var(--font-display); font-size: 1.7rem; margin-bottom: 15px; }
-        .feedback-explanation { font-size: 1.05rem; line-height: 1.5; margin-bottom: 25px; max-width: 500px; }
 
         .end-treasury-grid { font-size: 1rem; color: var(--ink-soft); }
     </style>
@@ -124,8 +95,8 @@
     <div class="saeule-links" aria-hidden="true"></div>
     <div class="saeule-rechts" aria-hidden="true"></div>
 
-    <h1>⚖️ Pendel!</h1>
-    <div class="subtitle">Die Pendelmethode</div>
+    <h1 class="seiten-titel">⚖️ Pendel!</h1>
+    <div class="seiten-untertitel">Die Pendelmethode</div>
 
     <div class="trenner" aria-hidden="true"></div>
 
@@ -191,11 +162,11 @@
             <h2 id="end-title" style="font-size: 2.2rem; color: var(--pompeji); font-family: var(--font-display); margin-bottom: 15px;">GESCHAFFT!</h2>
             <p id="end-msg" style="margin: 10px 0; font-size: 1.15rem; line-height: 1.6;"></p>
             <p class="end-treasury-grid" id="box-summary"></p>
-            <button class="start-btn" style="font-size:1.1rem; padding:10px 25px; background: var(--falsch); color:#fff; display:none; margin: 15px 0 12px;" id="btn-review">📚 Fehler wiederholen</button>
+            <button class="start-btn wiederholen" style="display:none; margin:15px 0 12px;" id="btn-review">📚 Fehler wiederholen</button>
             <br>
             <button class="start-btn" style="font-size:1.1rem; padding:12px 30px;" id="btn-restart">Neue Sätze</button>
             <br>
-            <a href="index.html" class="start-btn" style="text-decoration: none; display: inline-block; font-size:1rem; background: var(--wand-tief); color: var(--ink); margin-top: 15px;">Zurück zum Menü</a>
+            <a href="index.html" class="start-btn zweitrangig" style="margin-top: 15px;">Zurück zum Menü</a>
         </div>
     </div>
 
@@ -227,11 +198,7 @@
         let stepHadError = false;
         let foundSpanOrder = [];
 
-        let missedItems = [];
-        let isReviewMode = false;
-        let reviewQueue = [];
-        let reviewIdx = 0;
-        let reviewCorrectCount = 0;
+        const wdh = LudiReview.neu();   // Buchfuehrung in review.js
 
         function promptLessonsAndStart() {
             if (typeof globalVocabularyPool === 'undefined') {
@@ -292,8 +259,7 @@
         function startGame() {
             roundIdx = 0;
             correctCount = 0;
-            missedItems = [];
-            isReviewMode = false;
+            LudiReview.zuruecksetzen(wdh);
 
             document.getElementById('start-screen').style.display = 'none';
             document.getElementById('end-box').style.display = 'none';
@@ -309,8 +275,8 @@
             stepHadError = false;
             foundSpanOrder = [];
 
-            document.getElementById('round-number').innerText = isReviewMode
-                ? `WIEDERHOLUNG ${reviewIdx + 1} VON ${reviewQueue.length}`
+            document.getElementById('round-number').innerText = LudiReview.laeuft(wdh)
+                ? `WIEDERHOLUNG ${LudiReview.fortschritt(wdh).nummer} VON ${LudiReview.fortschritt(wdh).gesamt}`
                 : `SATZ ${roundIdx + 1} VON ${totalRounds}`;
             document.getElementById('progress-bar').style.width = (roundIdx / totalRounds * 100) + '%';
 
@@ -403,6 +369,8 @@
                 // Der Schritt gilt als gekonnt, wenn bis hierhin kein Fehlgriff kam.
                 // Erfasst wird pro Schritt, nicht pro Runde - sonst ginge unter, WELCHES
                 // Satzglied Schwierigkeiten macht.
+                // Der Zaehler laeuft in der Wiederholung weiter - Absicht, kein Vergessen:
+                // Trophaeen zaehlen Fleiss, der Vokabelkasten steuert die Auswahl.
                 const unlock = LudiProgress.recordCategoryAttempt(ROLE_CATEGORY[currentStep], !stepHadError);
                 if (unlock) AchievementToast.show(unlock);
                 stepHadError = false;
@@ -469,7 +437,8 @@
             updateStepPills();
 
             const isCorrect = !roundHadError;
-            LudiProgress.recordVocabAttempt(currentRound.verbLemma, isCorrect);
+            // Die Wiederholungsrunde zaehlt nicht in den Vokabelkasten.
+            if (!LudiReview.laeuft(wdh)) LudiProgress.recordVocabAttempt(currentRound.verbLemma, isCorrect);
 
             const fbBox = document.getElementById('feedback-box');
             const fbTitle = document.getElementById('fb-title');
@@ -477,11 +446,11 @@
             fbBox.style.display = 'flex';
 
             if (isCorrect) {
-                if (isReviewMode) reviewCorrectCount++; else correctCount++;
+                if (LudiReview.laeuft(wdh)) LudiReview.treffer(wdh); else correctCount++;
                 fbTitle.innerText = "⚖️ SAUBER GEPENDELT!";
                 fbTitle.style.color = "var(--richtig)";
             } else {
-                if (!isReviewMode) missedItems.push(currentRound);
+                LudiReview.merken(wdh, currentRound);
                 fbTitle.innerText = "🧭 NOCH NICHT GANZ...";
                 fbTitle.style.color = "var(--falsch)";
             }
@@ -491,10 +460,10 @@
         function onNextClicked() {
             document.getElementById('feedback-box').style.display = 'none';
 
-            if (isReviewMode) {
-                reviewIdx++;
-                if (reviewIdx < reviewQueue.length) {
-                    showRound(reviewQueue[reviewIdx]);
+            if (LudiReview.laeuft(wdh)) {
+                const naechsteRunde = LudiReview.naechste(wdh);
+                if (naechsteRunde) {
+                    showRound(naechsteRunde);
                 } else {
                     endReview();
                 }
@@ -531,9 +500,9 @@
             msg.innerHTML = `Du hast <strong>${correctCount} von ${totalRounds}</strong> Sätzen ohne Fehlklick gependelt.`;
 
             const reviewBtn = document.getElementById('btn-review');
-            if (missedItems.length > 0) {
+            if (LudiReview.anzahl(wdh) > 0) {
                 reviewBtn.style.display = 'inline-block';
-                reviewBtn.innerText = `📚 ${missedItems.length} Satz/Sätze wiederholen`;
+                reviewBtn.innerText = `📚 ${LudiReview.anzahl(wdh)} Satz/Sätze wiederholen`;
             } else {
                 reviewBtn.style.display = 'none';
             }
@@ -541,26 +510,23 @@
         }
 
         function startReview() {
-            reviewQueue = [...missedItems];
-            reviewIdx = 0;
-            reviewCorrectCount = 0;
-            isReviewMode = true;
+            const ersteRunde = LudiReview.start(wdh);
 
             document.getElementById('end-box').style.display = 'none';
             document.getElementById('combat-box').style.display = 'flex';
 
-            showRound(reviewQueue[reviewIdx]);
+            showRound(ersteRunde);
         }
 
         function endReview() {
-            isReviewMode = false;
+            const bilanz = LudiReview.beenden(wdh);
             document.getElementById('combat-box').style.display = 'none';
             document.getElementById('end-box').style.display = 'block';
             document.getElementById('btn-review').style.display = 'none';
 
             document.getElementById('end-title').innerText = "📚 WIEDERHOLUNG GESCHAFFT!";
             document.getElementById('end-title').style.color = "var(--pompeji)";
-            document.getElementById('end-msg').innerHTML = `Du hast alle <strong>${reviewQueue.length}</strong> zuvor fehlerhaften Sätze nochmal gependelt und dabei <strong>${reviewCorrectCount}</strong> davon jetzt fehlerfrei gelöst.`;
+            document.getElementById('end-msg').innerHTML = `Du hast alle <strong>${bilanz.gesamt}</strong> zuvor fehlerhaften Sätze nochmal gependelt und dabei <strong>${bilanz.richtig}</strong> davon jetzt fehlerfrei gelöst.`;
         }
 
         window.onload = function() {

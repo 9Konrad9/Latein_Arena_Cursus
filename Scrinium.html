@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scrīnium - Kasusformen einsortieren</title>
+    <script src="fehlerbanner.js"></script>
+    <script src="zoomsperre.js"></script>
+    <script src="vocabulary.js"></script>
+    <script src="progress.js"></script>
+    <script src="review.js"></script>
+    <script src="lessonFilter.js"></script>
+    <script src="nounEngine.js"></script>
+    <script src="verbEngine.js"></script>
+    <script src="formen.js"></script>
+    <link rel="stylesheet" href="theme.css">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { height: 100%; overflow: hidden; }
+
+body {
+    font-family: var(--font-body);
+    /* Die Schriftfarbe gilt den SCHICHTEN: .start-overlay und .end-screen aus
+       theme.css setzen einen hellen Grund, aber keine eigene Farbe - sie erben
+       diese hier. Auf dem Spielgrund selbst steht kein Text; was dort liegt
+       (Kopfleiste, Faecher, Rollen) setzt seine Farbe selbst. */
+    color: var(--ink);   /* kontrast-ok: 12,2 auf dem Putz der Schichten */
+    /* svh, nicht dvh - die Lehre aus dem Duell: dvh ist gross, solange die
+       Safari-Leisten eingeklappt sind, und das Dokument danach zu hoch. */
+    height: 100vh;
+    height: 100svh;
+    min-height: 0;            /* schaltet das 100vh aus theme.css ab */
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    -webkit-user-select: none;
+    user-select: none;
+    /* Doppeltippen soll nicht vergroessern; das Aufziehen faengt das
+       JavaScript ab (iOS ignoriert user-scalable=no seit Version 10). */
+    touch-action: manipulation;
+    background: #4a3726 url('assets/scrinium/hintergrund.jpg') center / cover no-repeat;
+}
+
+/* ====== Kopfzeile ====== */
+#kopf {
+    flex: 0 0 auto;
+    display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline;
+    /* Links sitzt der Haus-Knopf aus theme.css - ohne den Abstand liegt die
+       erste Zahl darunter und ist nicht zu lesen. */
+    padding: 6px max(10px, env(safe-area-inset-right, 0px)) 6px max(52px, env(safe-area-inset-left, 0px));
+    /* Deckend, nicht durchscheinend: Ueber einem Bild laesst sich kein
+       Kontrast nachrechnen - weder von mir noch von pruefe-theme.js.
+       Gemessen auf #241a10: Marmor 13,78, der Melder 12,91, Gold 5,79. */
+    background: #241a10;
+    color: var(--marmor);   /* kontrast-ok: 13,78 auf #241a10 */
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+}
+#kopf b { font-family: var(--font-display); font-size: 1rem; }
+#kopf #k-melder { color: #cfe8b8;        /* kontrast-ok: 12,91 auf #241a10 */
+                  font-weight: bold; }
+#kopf #k-runde  { color: var(--gold);    /* kontrast-ok: 5,79 auf #241a10 */
+                  font-family: var(--font-display); }
+
+/* ====== Das Regal: zwei bis fuenf Faecher, je nach Lektionsauswahl ====== */
+#regal {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: clamp(4px, 1.5vw, 18px);
+    padding: clamp(6px, 2vh, 20px) 10px 0;
+}
+
+/* Im zweiten Modus ist das Regal die PARADIGMENTABELLE: Spalten sind die
+   Kasus, Zeilen Singular und Plural. Beschriftet wird einmal am Rand, nicht
+   zehnmal im Fach - so bleibt Platz, und das Ablesen der Tabelle ist gerade
+   die Uebung. */
+#regal.gitter {
+    display: grid;
+    grid-template-columns: auto repeat(var(--spalten, 5), 1fr);
+    /* Die Zeilen sollen oben zusammenstehen und sich NICHT ueber die ganze
+       Regalhoehe verteilen - sonst liest es sich nicht als Tabelle. */
+    align-content: start;
+    align-items: start;
+    justify-items: stretch;
+    gap: clamp(2px, 0.7vw, 10px);
+    width: min(1000px, 100%);
+    margin: 0 auto;
+}
+/* Im Gitter bestimmt die SPALTE die Breite, und die Hoehe folgt dem
+   Seitenverhaeltnis. Das max-height aus der Reihenfassung wuerde hier gegen
+   eine gedehnte Gitterzeile rechnen und die Faecher auf 79 px schrumpfen. */
+#regal.gitter .fach {
+    flex: none;
+    width: 100%;
+    height: auto;
+    max-height: none;
+}
+.spaltenkopf, .zeilenkopf {
+    font-family: var(--font-display);
+    font-weight: bold;
+    color: var(--marmor);
+    text-shadow: 0 1px 3px rgba(20, 12, 6, 0.9);   /* kontrast-ok: Marmor auf dunklem Regalgrund, Schatten traegt */
+    font-size: clamp(0.62rem, 1.9vh, 1rem);
+    text-align: center;
+    white-space: nowrap;
+}
+.zeilenkopf { padding-right: 6px; text-align: right; min-width: 2.4em; }
+.eckzelle { }
+
+.fach {
+    position: relative;
+    flex: 0 1 clamp(90px, 17vw, 190px);
+    aspect-ratio: 300 / 266;           /* die Maße von fach.png */
+    max-height: 100%;
+    background: url('assets/scrinium/fach.png') center / 100% 100% no-repeat;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    cursor: pointer;
+}
+
+/* Die Beschriftung liegt auf einem Pergamentband, NICHT auf dem Holz.
+   Gemessen: --ink auf der Holzleiste nur 3,91 - zu wenig. Auf Pergament
+   sind es 11,3. Dieselbe Lehre wie beim Bingo, wo das aufgerufene Wort
+   von der Ziegelwand auf die Rolle wandern musste. */
+.fach-schild {
+    position: relative;
+    bottom: 4%;
+    width: 92%;
+    padding: 2px 10px;
+    border-style: solid;
+    border-width: clamp(5px, 1.4vh, 10px) clamp(8px, 2vw, 16px);
+    border-image: url('assets/ui/pergament.png') 12 40 12 40 fill;
+    font-family: var(--font-display);
+    font-size: clamp(0.6rem, 1.9vh, 0.95rem);
+    font-weight: bold;
+    color: #3b2a18;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fach.treffer { filter: brightness(1.25) saturate(1.1); }
+.fach.daneben { filter: brightness(0.75) saturate(0.6); }
+
+/* ---------- Paradigma-Modus ---------- */
+/* Die Streuung auf dem Pult: eine leichte Drehung je Pergament. Mehr braucht
+   der Haufen-Eindruck nicht - die Pultplaetze liegen ohnehin ueberlappungs-
+   frei, und sich ueberdeckende Pergamente waeren halb unlesbar (filiarum
+   neben filiis ist kein Fall fuer Verdeckung). */
+/* Die Drehung steht NICHT hier als eigene transform-Regel: setze() setzt
+   transform inline und wuerde sie ueberschreiben. Sie wird dort mit
+   hineingerechnet; .gestreut traegt nur noch den Schatten des Haufens. */
+.rolle.gestreut { box-shadow: 0 3px 7px rgba(40, 25, 12, 0.45); }
+/* Was sitzt, steht gerade und fest: Die Tabelle, die am Ende dasteht, soll
+   wie eine Tabelle aussehen und nicht wie ein Haufen. */
+.rolle.fest { transform: rotate(0deg); box-shadow: 0 0 0 2px rgba(122,143,90,0.9); }
+.fach.sitzt { filter: brightness(1.12) saturate(1.05); }
+
+/* DAS LEMMA STEHT AUF EINEM PERGAMENTBAND, NICHT AUF DER WAND. Zuerst stand
+   es als blosser Text ueber dem Regal - und war dort praktisch unlesbar:
+   Der Hintergrund ist eine Fotografie der Regalwand, auf der --ink je nach
+   Buchstabe mal auf Holz und mal auf eine dunkle Fuge faellt. Genau der
+   Fall, der beim Bingo schon einmal gemessen wurde (dort 7,53 bis 2,54 auf
+   derselben Flaeche). Auf dem Pergamentfeld (#f6e8cb) sind es gleichmaessig
+   11,3 mit #3b2a18 - der beste Lesegrund, den das Projekt hat.
+   Im Browser gesehen, nicht gerechnet. */
+#paradigma-aufgabe {
+    text-align: center;
+    font-size: clamp(13px, 2.4vh, 20px);
+    color: #3b2a18;
+    padding: 2px 8px 4px;
+    width: fit-content;
+    max-width: 92%;
+    margin: 2px auto 0;
+    border-style: solid;
+    border-width: clamp(5px, 1.3vh, 9px) clamp(14px, 3vw, 28px);
+    border-image: url('assets/ui/pergament.png') 12 40 12 40 fill;
+}
+#btn-pruefen {
+    display: block;
+    margin: 6px auto 0;
+    padding: 6px 18px;
+    font-size: clamp(12px, 2.2vh, 17px);
+}
+#btn-pruefen:disabled { opacity: 0.45; }
+.fach.ziel    { outline: 3px solid var(--gold); outline-offset: -3px; }
+
+/* ====== Das Pult ====== */
+#pult-raum {
+    flex: 0 0 auto;
+    position: relative;
+    padding: 0 max(8px, env(safe-area-inset-left, 0px))
+             max(8px, env(safe-area-inset-bottom, 0px));
+}
+
+#pult {
+    position: relative;
+    /* Gemessen an pult.png (900x351): linkes Bein bis x=164, rechtes ab x=736.
+       Die Werte sind BILDPIXEL und skalieren nicht mit - bei einem neuen
+       Asset neu messen. Nur die Seiten sind Schnittkanten, oben und unten
+       wird nichts abgeschnitten. */
+    border-style: solid;
+    border-width: 0 clamp(30px, 8vw, 90px);
+    border-image: url('assets/scrinium/pult.png') 0 164 0 165 fill;
+    min-height: clamp(104px, 22vh, 168px);
+}
+
+#plaetze {
+    position: absolute;
+    left: 4%; right: 4%;
+    top: 6%;
+    display: flex;
+    gap: clamp(3px, 0.8vw, 10px);
+    align-items: center;
+    justify-content: center;
+}
+
+.platz {
+    flex: 1 1 0;
+    min-width: 0;
+    height: clamp(52px, 11vh, 86px);
+    border-radius: 4px;
+    background: rgba(60, 40, 22, 0.16);
+    box-shadow: inset 0 1px 3px rgba(40, 25, 12, 0.3);
+}
+.platz.belegt { background: transparent; box-shadow: none; }
+
+/* DER HAUFEN. Zehn Pergamente in EINER Reihe sind nicht lesbar: Gemessen auf
+   einem 768 px breiten iPad bleiben je Pergament 60 px, davon frisst der
+   Rahmen (border-image) 28 - auf dem Pult stand `earus` statt `deārum`, an
+   beiden Enden abgeschnitten. `passeSchriftAn` schrumpft zwar, aber nur bis
+   7 px, und darunter liegt die Grenze schon lange.
+   Also zwei Reihen zu fuenf. Die Pergamente sind damit so breit wie im
+   Sechser-Pult der anderen Modi, und die Reihen ueberlappen leicht
+   (negativer Zeilenabstand) - zusammen mit der Drehung je Pergament ist das
+   der Haufen, um den es geht. */
+body.paradigma #plaetze {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    row-gap: clamp(-14px, -2vh, -6px);
+    top: 4%;
+}
+/* Das Pult muss die zweite Reihe tragen, sonst haengt sie unten heraus. */
+body.paradigma #pult { min-height: clamp(150px, 31vh, 240px); }
+
+/* ====== Die Schriftrolle ====== */
+.rolle {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(3px, 0.9vh, 8px) 5px;
+    border-style: solid;
+    border-width: clamp(6px, 1.6vh, 11px) clamp(7px, 1.8vw, 14px);
+    border-image: url('assets/ui/pergament.png') 12 40 12 40 fill;
+    color: #3b2a18;   /* kontrast-ok: 11,3 auf dem Pergamentfeld #f6e8cb */
+    text-align: center;
+    line-height: 1.1;
+    /* Ohne das deutet der Browser das Ziehen als Scrollen und nimmt es weg. */
+    touch-action: none;
+    cursor: grab;
+    will-change: transform;
+    z-index: 5;
+}
+.rolle::before, .rolle::after {
+    content: '';
+    position: absolute;
+    top: -6%;
+    height: 112%;
+    width: clamp(7px, 1.6vh, 13px);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    pointer-events: none;
+}
+.rolle::before { left: calc(-1 * clamp(7px, 1.6vh, 13px) + 2px); background-image: url('assets/ui/rolle-links.png'); }
+.rolle::after  { right: calc(-1 * clamp(7px, 1.6vh, 13px) + 2px); background-image: url('assets/ui/rolle-rechts.png'); }
+
+.rolle .form {
+    font-family: var(--font-display);
+    font-weight: bold;
+    font-size: clamp(0.9rem, 3vh, 1.45rem);
+    white-space: nowrap;
+}
+.rolle .lemma {
+    font-size: clamp(0.6rem, 1.8vh, 0.92rem);
+    opacity: 0.8;
+    white-space: nowrap;
+}
+.rolle.greift { cursor: grabbing; z-index: 50; filter: drop-shadow(0 6px 10px rgba(20, 12, 6, 0.45)); }
+.rolle.gewaehlt { outline: 3px solid var(--gold); outline-offset: 2px; }
+.rolle.zurueck { animation: ruettel 0.3s; }
+@keyframes ruettel {
+    0%, 100% { transform: translate(var(--tx), var(--ty)); }
+    25% { transform: translate(calc(var(--tx) - 7px), var(--ty)); }
+    75% { transform: translate(calc(var(--tx) + 7px), var(--ty)); }
+}
+
+/* ====== Schichten: die geteilten Klassen aus theme.css ====== */
+.start-overlay, .end-screen { text-align: center; }
+.start-overlay h1, .end-screen h1 {
+    font-family: var(--font-display); font-size: 1.9rem;
+    color: var(--pompeji); margin-bottom: 10px;
+}
+.start-overlay p, .end-screen p { max-width: 46ch; margin-bottom: 12px; line-height: 1.5; }
+.klein { font-size: 0.85rem; color: var(--ink-soft); }
+
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+
+<a href="index.html" id="global-menu-btn" title="Zurück zum Hauptmenü">🏠</a>
+
+<div id="kopf">
+    <span>eingeordnet <b id="k-zahl">0</b></span>
+    <span>daneben <b id="k-fehler">0</b></span>
+    <span id="k-runde"></span>
+    <span id="k-melder"></span>
+</div>
+
+<div id="paradigma-aufgabe" style="display:none"></div>
+<div id="regal"></div>
+
+<div id="pult-raum">
+    <div id="pult"><div id="plaetze"></div></div>
+    <button class="start-btn" id="btn-pruefen" style="display:none">Prüfen</button>
+</div>
+
+<div class="start-overlay" id="start">
+    <h1>Scrīnium</h1>
+    <p>Die Rollen landen auf dem Pult. Räum sie ins richtige Fach – <b>zieh</b> sie
+       hinüber oder <b>tipp</b> erst die Rolle, dann das Fach an.</p>
+    <p class="klein">Manche Formen passen in <b>zwei</b> Fächer. Beide sind richtig –
+       wer das weiß, ist schneller.</p>
+    <p class="klein">Falsch einsortiert kostet kein Leben, nur Zeit: Die Rolle kommt
+       zurück aufs Pult. Ist das Pult voll, ist Schluss.</p>
+    <button class="start-btn" id="btn-start">Nur der Kasus</button>
+    <br>
+    <button class="start-btn" id="btn-start-numerus">Kasus <b>und</b> Numerus</button>
+    <p class="klein" style="margin-top:10px">Im zweiten Modus ist das Regal die
+       Deklinationstabelle: Spalten sind die Fälle, Zeilen Singular und Plural.</p>
+    <br>
+    <button class="start-btn" id="btn-start-paradigma">Ganzes Paradigma</button>
+    <p class="klein" style="margin-top:10px">Alle zehn Formen <b>eines</b> Wortes liegen
+       auf dem Pult. Keine Uhr: Leg sie alle, dann prüfe – was sitzt, bleibt liegen,
+       der Rest kommt zurück. Am Ende steht die ganze Deklination da.
+       <b>Gleiche Formen kommen mehrfach vor</b> – das ist kein Fehler, sondern die
+       Übung. Ab Lektion 7.</p>
+</div>
+
+<div class="end-screen" id="ende">
+    <h1 id="ende-titel">Das Pult ist voll</h1>
+    <p id="ende-text"></p>
+    <p class="klein" id="ende-best"></p>
+    <button class="start-btn wiederholen" id="btn-review" style="display:none;"></button>
+    <br>
+    <button class="start-btn" id="btn-neu">Noch einmal</button>
+    <br>
+    <a href="index.html" class="start-btn zweitrangig">Zurück zur Übersicht</a>
+</div>
+
+
+<script>
+/* ============ Scrīnium: Kasusformen einsortieren ============
+
+   Der Name ist NEU VERGEBEN: Eine Datei Tabularium.html gab es schon einmal
+   (ein Genitiv-Spiel mit Besitzurkunden) und sie wurde bewusst geloescht.
+   Deshalb heisst dieses Spiel anders - scrinium ist die roemische Buchkapsel,
+   in der Schriftrollen aufbewahrt wurden.
+
+   Geuebt wird der Kasus an der ISOLIERTEN Form, mit dem Lemma daneben wie im
+   Vokabelheft. Dass manche Formen mehrdeutig sind, ist hier nicht der Stoerfall,
+   sondern der Lerngegenstand: patrēs ist Nominativ UND Akkusativ, patribus
+   Dativ UND Ablativ. Gemessen ueber den ganzen Wortschatz hat eine Nomenform
+   in 64 % der Faelle genau einen Kasus, in 32 % zwei. Beide Faecher gelten. */
+
+/* ---------- Die Stellschrauben ----------
+   Start und Anschlag klammern die menschliche Spanne ein. Durchgerechnet in
+   latein-tests/probe-takt.js gegen vier Tempi (2,2 / 3,2 / 4,5 / 6,5 Sekunden
+   je Rolle - Form lesen, Lemma lesen, Kasus entscheiden, hinueberziehen):
+
+   - Der STARTTAKT muss ueber der langsamsten Sortierzeit liegen. Mit 4500 ms
+     lag, wer 6,5 s braucht, schon ab der ersten Rolle hinten: 6 Rollen in
+     46 Sekunden, dann war die Runde vorbei. Mit 7000 ms sind es 18.
+   - Der ANSCHLAG muss unter der schnellsten liegen, sonst endet das Spiel
+     nie. Mit 2200 ms kam das Modell auf 2066 Rollen in 77 Minuten.
+
+   Gemessen mit diesen Zahlen: 80 / 35 / 27 / 18 Rollen - die Runde misst also
+   das Koennen und nicht die Uhr. Vorher waren es 24 / 17 / 11 / 6 bei durchweg
+   46 bis 67 Sekunden. */
+const PLAETZE      = 6;
+/* Der Paradigma-Modus legt ALLE Formen eines Wortes auf einmal hin, und das
+   sind immer genau zehn (fuenf Kasus mal Singular/Plural). Der Pult bekommt
+   dafuer zehn Plaetze statt sechs - die sind ueberlappungsfrei, der
+   Haufen-Eindruck entsteht durch eine leichte Drehung je Pergament. */
+const PLAETZE_PARADIGMA = 10;
+function plaetzeAnzahl() { return modus === 'paradigma' ? PLAETZE_PARADIGMA : PLAETZE; }
+const TAKT_START   = 7000;
+/* 1100, nicht 2000: Mit 2000 ms verlor niemand mehr, der 2,0 s je Rolle
+   schafft - das Modell kam auf 2097 Rollen in 71 Minuten, bei 1,5 s auf
+   10 000. Der Anschlag lag also ÜBER der menschlichen Grenze, und gerade in
+   kleinen Lektionen mit nur zwei Fächern ist 2 s leicht zu unterbieten.
+   Gemessen ändert sich unterhalb von 1100 ms nichts mehr - dort verliert
+   jede auf eigene Rechnung. Die langsameren Tempi merken davon ohnehin
+   nichts: Der Takt zieht je EINGEORDNETER Rolle an, sie kommen nie hin. */
+const TAKT_MIN     = 1100;
+const TAKT_FAKTOR  = 0.96;
+/* Solange das Pult mehr als halb voll ist, zieht der Takt NICHT weiter an.
+   Sonst wird es genau dann schneller, wenn man ohnehin nicht nachkommt. */
+const BREMSE_AB    = 0.5;
+
+const KASUS_NAME = { nom: 'Nominativ', gen: 'Genitiv', dat: 'Dativ', akk: 'Akkusativ', abl: 'Ablativ' };
+/* Die Faecher stehen in der SCHULREIHENFOLGE, nicht in der der Engine.
+   NounEngine.getKnownCases liefert nom, akk, gen, abl, dat - das ist die
+   Reihenfolge der Einfuehrung. Im Regal muss aber stehen, was die Klasse
+   aufsagt: Nominativ, Genitiv, Dativ, Akkusativ, Ablativ. */
+const KASUS_ORDNUNG = ['nom', 'gen', 'dat', 'akk', 'abl'];
+
+let formenTopf = [];      // alle ziehbaren Formen der Lektionsauswahl
+let maxLektion = 0;
+/* 'kasus'   - fuenf Faecher, der Numerus ist egal
+   'numerus' - zehn Faecher, Kasus MAL Singular/Plural
+   Gemessen aendert der zweite Modus die Mehrdeutigkeit kaum (63 % der Formen
+   passen in genau ein Fach, 32 % in zwei, nie in mehr als drei) - schwerer
+   wird er durch die Auswahl, nicht durch die Zweideutigkeit. Die haeufigsten
+   Doppelbelegungen liegen in DERSELBEN Zeile (Dat.+Abl. Pl. 116-mal bis L12,
+   Nom.+Akk. Pl. 57-mal); die eine lehrreiche Ausnahme kreuzt die Zeilen: das
+   -ae der a-Deklination ist Gen. Sg., Dat. Sg. UND Nom. Pl. (35-mal). */
+/* 'paradigma' - ebenfalls zehn Faecher, aber eine ganz andere Aufgabe:
+   ALLE Formen EINES Wortes liegen auf einem Haufen und muessen zur
+   vollstaendigen Deklination zusammengelegt werden. Kein Zeitdruck, die
+   Formen bleiben liegen, am Ende steht die Tabelle da.
+   Idee des Fachlehrers (November 2026): "Jetzt, wo die 7er alle Kasus haben,
+   muessen wir die Endungen nachhaltig einbauen."
+   DIE DUBLETTEN SIND HIER DER LERNGEGENSTAND: Ein Paradigma hat gemessen nur
+   6 bis 8 VERSCHIEDENE Formen fuer zehn Faecher (7 bei 53 % der Woerter) -
+   bei filia steht filiae dreimal da (Gen. Sg., Dat. Sg., Nom. Pl.) und
+   filiis zweimal. Der Haufen traegt sie deshalb mehrfach; welches der
+   gleichen Pergamente in welches der passenden Faecher geht, ist egal. */
+let modus = 'kasus';
+/* Ein Fach ist { key, kasus, numerus, label }. Im ersten Modus ist numerus
+   null - dann zaehlt jede Form des Kasus, gleich welcher Zahl. */
+let faecher = [];
+let plaetze = [];
+let takt = TAKT_START;
+let timer = null;
+let zahl = 0, fehler = 0, versuche = 0;
+/* Mehrdeutige Formen, die richtig weggeräumt wurden - die eigentliche
+   Lernmarke dieses Spiels, siehe die Trophäe "Doppelblick". */
+let doppel = 0;
+let laeuft = false;
+let gewaehlt = null;
+let letzteForm = null;
+
+const wdh = LudiReview.neu();   // Buchfuehrung in review.js
+
+/* Der Fehlerbanner steckt seit Oktober 2026 in fehlerbanner.js. */
+
+/* Das Aufziehen faengt zoomsperre.js ab. */
+
+/* ============ Das Phaenomen, nicht das Lemma ============
+   Entscheidung des Fachlehrers: Wer eine Form verfehlt, soll das PHAENOMEN
+   oefter wiedersehen - nicht dasselbe Wort. Ein Fehler bei `patribus` heisst
+   meist nicht "ich kenne pater nicht", sondern "ich wusste nicht, dass Dativ
+   und Ablativ Plural der konsonantischen Deklination gleich aussehen".
+
+   Deshalb gibt es hier KEIN recordVocabAttempt: Der Leitner-Kasten in
+   progress.js ist lemma-basiert und kann gar nichts anderes als das Wort
+   haeufiger ziehen. Die Gewichtung hier haengt stattdessen an
+
+       Deklination | Kasusmenge | Numerus
+
+   also z. B. "konsonantische Deklination|Dativ+Ablativ|Plural". Gemessen gibt
+   das 14 Phaenomene bis L5, 32 bis L20 und 57 ueber den ganzen Wortschatz -
+   jedes mit dutzenden Formen. Wer patribus verfehlt, bekommt also maetribus
+   und servis: dasselbe Endungsproblem an anderen Woertern.
+
+   Die Gewichtung gilt fuer die laufende Runde. Dauerhaft zu speichern waere
+   ein eigener Kasten neben dem von progress.js - das gehoert besprochen. */
+const PH_MAX = 8;          // mehr als achtfach wird kein Phaenomen gewichtet
+let phGewicht = {};
+
+function phSchluessel(eintrag) {
+    return (eintrag.klasse || '?') + '|' + eintrag.kasusNamen.join('+') + '|' + eintrag.numerus;
+}
+
+/* ---------- Lektionsauswahl ---------- */
+document.getElementById('btn-start').addEventListener('click', () => promptLessonsAndStart('kasus'));
+document.getElementById('btn-start-numerus').addEventListener('click', () => promptLessonsAndStart('numerus'));
+document.getElementById('btn-start-paradigma').addEventListener('click', () => promptLessonsAndStart('paradigma'));
+/* EIN Knopf, zwei Beschriftungen: Solange die Tabelle nicht steht, heisst er
+   "Prüfen"; ist sie vollstaendig, "Nächste Deklination". Zwei Knoepfe
+   nebeneinander wuerden fragen lassen, welcher jetzt gemeint ist. */
+document.getElementById('btn-pruefen').addEventListener('click', () => {
+    const knopf = document.getElementById('btn-pruefen');
+    if (knopf.textContent === 'Nächste Deklination') {
+        knopf.textContent = 'Prüfen';
+        legeParadigma();
+    } else pruefeParadigma();
+});
+
+/* Die Faecher, die eine Lektionsauswahl hergibt. Sie wachsen mit dem Lehrgang:
+   im Kasus-Modus zwei bis L5, drei ab L6, vier ab L7, fuenf ab L9 - im
+   Numerus-Modus das Doppelte, sobald der Plural da ist (L2). */
+/* Zwei Modi benutzen das Gitter (Kasus mal Numerus): 'numerus' und
+   'paradigma'. Die Frage "ist das ein Gitter?" steht deshalb EINMAL hier und
+   nicht fuenfmal als Vergleich gegen 'numerus' - sonst vergisst man beim
+   dritten Modus eine der Stellen, und das Regal baut sich halb falsch auf. */
+function istGitter() { return modus === 'numerus' || modus === 'paradigma'; }
+
+function baueFaecher() {
+    const bekannt = NounEngine.getKnownCases(maxLektion);
+    const kasus = KASUS_ORDNUNG.filter(k => bekannt.indexOf(k) !== -1);
+    if (!istGitter()) {
+        return kasus.map(k => ({ key: k, kasus: KASUS_NAME[k], numerus: null,
+                                 label: KASUS_NAME[k] }));
+    }
+    const numeri = NounEngine.isPluralKnown(maxLektion) ? ['Singular', 'Plural'] : ['Singular'];
+    const raus = [];
+    numeri.forEach(n => kasus.forEach(k => raus.push({
+        key: k + '|' + n, kasus: KASUS_NAME[k], numerus: n,
+        label: KASUS_NAME[k] + ' ' + n
+    })));
+    return raus;
+}
+
+function feldLabel(key) {
+    const f = faecher.filter(x => x.key === key)[0];
+    return f ? f.label : key;
+}
+
+function promptLessonsAndStart(gewaehlterModus) {
+    modus = ['numerus', 'paradigma'].indexOf(gewaehlterModus) >= 0 ? gewaehlterModus : 'kasus';
+    /* Der Modus steht am Koerper, damit das Stylesheet ihn sieht: Pult und
+       Haufen brauchen im Paradigma-Modus andere Maße, und die gehoeren ins
+       CSS und nicht in Inline-Stile, die beim naechsten Umbau niemand
+       findet. */
+    document.body.classList.toggle('paradigma', modus === 'paradigma');
+    LessonFilter.show(globalVocabularyPool, (gefiltert, gewaehlteLektionen) => {
+        maxLektion = gewaehlteLektionen && gewaehlteLektionen.length
+                   ? Math.max.apply(null, gewaehlteLektionen) : 999;
+        const nomen = gefiltert.filter(v => v.type === 'noun' && !v.latin.includes(' '));
+
+        faecher = baueFaecher();
+
+        /* DER PARADIGMA-MODUS BRAUCHT DIE GANZE TABELLE. Eine halbe
+           Deklination ist keine Aufgabe - also erst, wenn alle fuenf Kasus
+           UND der Plural eingefuehrt sind. Die Zahl kommt aus der Engine
+           (getKnownCases / isPluralKnown), nicht aus dieser Datei: Zwei
+           Stellen mit derselben Zahl driften auseinander.
+           Abgelehnt wird VOR dem Start, nicht mittendrin - dasselbe Muster
+           wie startDefense() im Kastell. */
+        if (modus === 'paradigma') {
+            const alleKasus = KASUS_ORDNUNG.every(k =>
+                NounEngine.getKnownCases(maxLektion).indexOf(k) !== -1);
+            if (!alleKasus || !NounEngine.isPluralKnown(maxLektion)) {
+                alert('Eine vollständige Deklination braucht alle fünf Fälle und den Plural – '
+                    + 'die gibt es ab Lektion 7. Bitte mehr Lektionen wählen.');
+                return;
+            }
+            baueParadigmaTopf(nomen);
+            if (!paradigmaKlassen.length) {
+                alert('In dieser Auswahl gibt es kein Substantiv mit vollständiger Deklination. '
+                    + 'Bitte mehr Lektionen wählen.');
+                return;
+            }
+            document.getElementById('start').style.display = 'none';
+            starten();
+            return;
+        }
+
+        if (faecher.length < 2) {
+            alert('Bis hierher ist nur ein Kasus eingeführt – zum Einsortieren braucht es mindestens zwei. Bitte mehr Lektionen wählen.');
+            return;
+        }
+
+        formenTopf = baueFormenTopf(nomen);
+        if (formenTopf.length < 8) {
+            alert('Für diese Lektionsauswahl gibt es noch zu wenig Formen. Bitte mehr Lektionen wählen.');
+            return;
+        }
+        document.getElementById('start').style.display = 'none';
+        starten();
+    });
+}
+document.getElementById('btn-neu').addEventListener('click', () => {
+    document.getElementById('ende').style.display = 'none';
+    starten();
+});
+document.getElementById('btn-review').addEventListener('click', starteWiederholung);
+
+/* ---------- Der Formentopf ----------
+   Einmal je Runde gebaut, statt bei jeder Rolle neu zu wuerfeln: Nur so kann
+   die Gewichtung ueberhaupt greifen - sie braucht alle Formen nebeneinander. */
+function baueFormenTopf(nomen) {
+    const raus = [];
+    nomen.forEach(wort => {
+        let slots;
+        try { slots = LudiFormen.nomenSlots(wort, maxLektion); } catch (e) { return; }
+        /* Gruppiert wird nach dem SCHRIFTBILD, nicht nach der Form mit Laengen:
+           "statua" und "statuā" sind fuer das Auge dasselbe, also ist es EIN
+           Pergament, das in den Nominativ UND in den Ablativ gehoert - genau
+           wie "fīliae" in Genitiv, Dativ und Nominativ Plural gehoert. Der
+           Schluessel der Map ist damit zugleich die Aufschrift des Pergaments:
+           ohne Laengen, so wie es im Text steht. Begruendung in formen.js. */
+        const nach = new Map();
+        slots.forEach(s => {
+            const schrift = LudiFormen.ohneLaengen(s.form);
+            if (!nach.has(schrift)) nach.set(schrift, []);
+            nach.get(schrift).push(s);
+        });
+        nach.forEach((gruppe, form) => {
+            const kasusNamen = [...new Set(gruppe.map(s => s.merkmale.kasus))].sort();
+            // Ein Fach passt, wenn EINE der Lesarten dieser Form darauf passt -
+            // im Kasus-Modus zaehlt nur der Kasus, im Numerus-Modus beides.
+            const keys = faecher.filter(f => gruppe.some(sl =>
+                sl.merkmale.kasus === f.kasus &&
+                (!f.numerus || sl.merkmale.numerus === f.numerus)
+            )).map(f => f.key);
+            if (!keys.length) return;
+            const numeri = [...new Set(gruppe.map(s => s.merkmale.numerus))].sort();
+            raus.push({
+                wort, form, keys, kasusNamen,
+                numerus: numeri.join('+'),
+                klasse: wort.gram_class || null
+            });
+        });
+    });
+    return raus;
+}
+
+/** Gewichtete Wahl: verfehlte Phaenomene kommen oefter. */
+function waehleForm() {
+    const topf = formenTopf.filter(e => e.form !== letzteForm);
+    if (!topf.length) return null;
+    let summe = 0;
+    const gewichte = topf.map(e => {
+        const g = phGewicht[phSchluessel(e)] || 1;
+        summe += g;
+        return summe;
+    });
+    const wurf = Math.random() * summe;
+    const eintrag = topf[gewichte.findIndex(g => g > wurf)] || topf[0];
+    letzteForm = eintrag.form;
+    return eintrag;
+}
+
+/* ========== Paradigma-Modus ==========
+   Der Zustand steht hier beisammen, nicht verstreut: Wer den Modus liest,
+   soll an einer Stelle sehen, woraus er besteht. */
+let paradigmaWort = null;      // das Nomen, dessen Deklination gerade liegt
+let paradigmaKlassen = [];     // die Deklinationsklassen der Auswahl
+let paradigmaKlasseIdx = -1;   // wo die Rotation gerade steht
+let paradigmaNachKlasse = {};  // Klasse -> taugliche Nomen
+let paradigmaRunden = 0;       // wie oft geprueft wurde
+let paradigmaFertig = 0;       // vollstaendig gelegte Deklinationen
+
+/* NUR VOLLSTAENDIGE PARADIGMEN. Gemessen haben 317 von 342 Nomen alle zehn
+   Formen; die 25 uebrigen sind fast alle PLURALIA TANTUM (arma, castra,
+   thermae) und haben GAR KEINEN Singular - eine halbe Tabelle waere hier
+   keine Aufgabe, sondern ein Fehler. Mehrwortige Lemmata fallen schon vorher
+   heraus (patres conscripti laesst sich nicht ueber einen Stamm beugen). */
+function paradigmaTauglich(wort) {
+    let d;
+    try { d = NounEngine.decline(wort); } catch (e) { return false; }
+    if (!d) return false;
+    return ['sg', 'pl'].every(num =>
+        KASUS_ORDNUNG.every(k => d[num] && d[num][k]));
+}
+
+/* Die Rotation laeuft ueber die Klassen, die DIE AUSWAHL hergibt, nicht ueber
+   eine feste Liste. Gemessen gibt es bis L12 nur drei (konsonantisch 35,
+   o- 39, a- 35 Woerter); u-Deklination kommt erst in L26, e- in L21, i- gar
+   erst bei Caesar. Eine feste Sechserliste stuende also die halbe Schulzeit
+   lang zur Haelfte leer. */
+function baueParadigmaTopf(nomen) {
+    paradigmaNachKlasse = {};
+    nomen.filter(paradigmaTauglich).forEach(w => {
+        const k = w.gram_class || 'ohne Klasse';
+        (paradigmaNachKlasse[k] = paradigmaNachKlasse[k] || []).push(w);
+    });
+    paradigmaKlassen = Object.keys(paradigmaNachKlasse).sort();
+    paradigmaKlasseIdx = -1;
+}
+
+/* Reihum die naechste Klasse, darin ein Wort ueber zieheOhneKasten: Das ist
+   die Sperre gegen Wiederholung OHNE den Vokabelkasten zu lesen - und
+   Scrinium bedient den bewusst nicht (es gewichtet Phaenomene, nicht
+   Lemmata). Siehe progress.js. */
+function naechstesParadigmaWort() {
+    if (!paradigmaKlassen.length) return null;
+    paradigmaKlasseIdx = (paradigmaKlasseIdx + 1) % paradigmaKlassen.length;
+    const topf = paradigmaNachKlasse[paradigmaKlassen[paradigmaKlasseIdx]];
+    return LudiProgress.zieheOhneKasten(topf) || topf[0];
+}
+
+/* Die zehn Pergamente. Gleiche Formen kommen MEHRFACH vor - das ist Absicht
+   (siehe oben bei `modus`). Jedes traegt alle Faecher, in die es passt;
+   welches der gleichen wohin geht, ist damit egal. */
+function paradigmaFormen(wort) {
+    const d = NounEngine.decline(wort);
+    const nachForm = {};
+    const raus = [];
+    /* Auch hier zaehlt das SCHRIFTBILD: "statua" traegt Nominativ UND Ablativ
+       Singular, und beide Faecher gelten (siehe baueFormenTopf und formen.js). */
+    ['sg', 'pl'].forEach(num => {
+        const numName = num === 'sg' ? 'Singular' : 'Plural';
+        KASUS_ORDNUNG.forEach(k => {
+            const form = LudiFormen.ohneLaengen(d[num][k]);
+            const key = k + '|' + numName;
+            (nachForm[form] = nachForm[form] || []).push(key);
+        });
+    });
+    ['sg', 'pl'].forEach(num => {
+        const numName = num === 'sg' ? 'Singular' : 'Plural';
+        KASUS_ORDNUNG.forEach(k => {
+            const form = LudiFormen.ohneLaengen(d[num][k]);
+            raus.push({ form: form, wort: wort, keys: nachForm[form].slice(),
+                        klasse: wort.gram_class,
+                        kasusNamen: nachForm[form].map(x => KASUS_NAME[x.split('|')[0]]),
+                        numerus: numName });
+        });
+    });
+    return raus;
+}
+
+/* ---------- Runde ---------- */
+function starten() {
+    LudiReview.zuruecksetzen(wdh);
+    phGewicht = {};
+    baueRegal();
+    bauePlaetze();
+    zahl = 0; fehler = 0; versuche = 0; doppel = 0; takt = TAKT_START;
+    gewaehlt = null; letzteForm = null; laeuft = true;
+    anzeige();
+    clearTimeout(timer);
+    /* KEINE UHR im Paradigma-Modus. Das ist nicht nur das Weglassen eines
+       Timers: Ohne Pult-voll-Ende gibt es auch keine Bestleistung und keinen
+       Takt, der anzieht - die ganze Dramaturgie der ersten beiden Modi
+       haengt an der Uhr, und hier soll sie gerade nicht ziehen. */
+    if (modus === 'paradigma') { legeParadigma(); return; }
+    timer = setTimeout(neueRolle, takt);
+}
+
+/* Ein neues Paradigma auf den Haufen. */
+function legeParadigma() {
+    paradigmaWort = naechstesParadigmaWort();
+    if (!paradigmaWort) { melde('Kein vollständiges Paradigma in dieser Auswahl.'); return; }
+    paradigmaRunden = 0;
+    document.querySelectorAll('.rolle').forEach(r => r.remove());
+    plaetze.forEach(p => { p.rolle = null; p.el.classList.remove('belegt'); });
+    document.querySelectorAll('.fach').forEach(f => {
+        f.classList.remove('sitzt', 'daneben-fest');
+        f._rolle = null;
+    });
+
+    const formen = paradigmaFormen(paradigmaWort);
+    /* Gemischt, sonst laege die Tabelle schon fertig sortiert da. */
+    for (let i = formen.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = formen[i]; formen[i] = formen[j]; formen[j] = t;
+    }
+    formen.forEach((daten, i) => baueRolle(daten, plaetze[i]));
+    zeigeAufgabe();
+    anzeige();
+}
+
+/* Die Aufgabe steht ueber dem Regal: WELCHES Wort dekliniert wird. Ohne das
+   waere bei gleichen Endungen nicht zu erkennen, worum es geht - und das
+   Lemma mit Genitiv sagt zugleich die Deklinationsklasse an, genau wie auf
+   den Rollen der ersten beiden Modi. */
+function zeigeAufgabe() {
+    const el = document.getElementById('paradigma-aufgabe');
+    if (!el) return;
+    el.style.display = modus === 'paradigma' ? 'block' : 'none';
+    if (modus !== 'paradigma' || !paradigmaWort) return;
+    el.innerHTML = '<b>' + lemmaZeile(paradigmaWort) + '</b> – ' +
+                   (paradigmaWort.gram_class || '');
+}
+
+function baueRegal() {
+    const regal = document.getElementById('regal');
+    regal.textContent = '';
+    regal.classList.toggle('gitter', istGitter());
+
+    const fachEl = f => {
+        const el = document.createElement('div');
+        el.className = 'fach';
+        el.dataset.key = f.key;
+        el.setAttribute('aria-label', f.label);
+        // Im Gitter beschriftet die Tabelle, nicht das einzelne Fach.
+        if (!istGitter()) el.innerHTML = '<div class="fach-schild">' + f.label + '</div>';
+        return el;
+    };
+
+    if (!istGitter()) {
+        faecher.forEach(f => regal.appendChild(fachEl(f)));
+        return;
+    }
+
+    const kasus = [];
+    faecher.forEach(f => { if (kasus.indexOf(f.kasus) === -1) kasus.push(f.kasus); });
+    const numeri = [];
+    faecher.forEach(f => { if (numeri.indexOf(f.numerus) === -1) numeri.push(f.numerus); });
+    regal.style.setProperty('--spalten', kasus.length);
+
+    const ecke = document.createElement('div');
+    ecke.className = 'eckzelle';
+    regal.appendChild(ecke);
+    kasus.forEach(k => {
+        const kopf = document.createElement('div');
+        kopf.className = 'spaltenkopf';
+        kopf.textContent = k;
+        regal.appendChild(kopf);
+    });
+    numeri.forEach(n => {
+        const kopf = document.createElement('div');
+        kopf.className = 'zeilenkopf';
+        kopf.textContent = n === 'Singular' ? 'Sg.' : 'Pl.';
+        regal.appendChild(kopf);
+        kasus.forEach(k => {
+            const f = faecher.filter(x => x.kasus === k && x.numerus === n)[0];
+            regal.appendChild(fachEl(f));
+        });
+    });
+}
+
+function bauePlaetze() {
+    const wrap = document.getElementById('plaetze');
+    wrap.textContent = '';
+    plaetze = [];
+    document.querySelectorAll('.rolle').forEach(r => r.remove());
+    for (let i = 0; i < plaetzeAnzahl(); i++) {
+        const el = document.createElement('div');
+        el.className = 'platz';
+        wrap.appendChild(el);
+        plaetze.push({ el, rolle: null });
+    }
+}
+
+function neueRolle(vorgabe) {
+    if (!laeuft) return;
+    const frei = plaetze.find(p => !p.rolle);
+    if (!frei) { ende(); return; }
+
+    const daten = vorgabe || waehleForm();
+    if (!daten) { if (!LudiReview.laeuft(wdh)) timer = setTimeout(neueRolle, takt); return; }
+
+    baueRolle(daten, frei);
+
+    anzeige();
+    if (!LudiReview.laeuft(wdh)) timer = setTimeout(neueRolle, takt);
+}
+
+/* Eine Rolle bauen und auf ihren Platz legen. Herausgezogen, weil der
+   Paradigma-Modus zehn auf einmal hinlegt statt einer nach der anderen -
+   zweimal derselbe Aufbau waere genau die Stelle, die auseinanderlaeuft. */
+function baueRolle(daten, platz) {
+    const el = document.createElement('div');
+    el.className = 'rolle';
+    /* Im Paradigma-Modus steht das Lemma ueber dem Regal, nicht auf jedem
+       Pergament: Es ist ja zehnmal dasselbe Wort, und der Platz auf dem
+       Pergament ist knapp. */
+    el.innerHTML = '<span class="form">' + daten.form + '</span>' +
+        (modus === 'paradigma' ? ''
+            : '<span class="lemma">' + lemmaZeile(daten.wort) + '</span>');
+    el.dataset.keys = daten.keys.join(',');
+    el._daten = daten;
+    document.body.appendChild(el);
+
+    platz.rolle = el;
+    el._platz = platz;
+    platz.el.classList.add('belegt');
+    /* Der Haufen-Eindruck: eine leichte, feste Drehung je Pergament. Fest,
+       nicht bei jedem Zeichnen neu - sonst zappelt es beim Zurueckspringen.
+       VOR legeAufPlatz: setze() rechnet die Drehung in dasselbe transform
+       hinein und liest sie dafuer aus --dreh. Stand sie danach, lag das
+       erste Setzen ungedreht da - und weil jedes weitere Setzen sie dann
+       mitnahm, sprangen die Pergamente beim ersten Anfassen schief. */
+    if (modus === 'paradigma') {
+        el._dreh = (Math.random() * 10 - 5).toFixed(1) + 'deg';
+        el.style.setProperty('--dreh', el._dreh);
+        el.classList.add('gestreut');
+    }
+    legeAufPlatz(el, platz);
+    passeSchriftAn(el);
+    zieherAnhaengen(el);
+    return el;
+}
+
+/* Das Wort steht dabei wie im Vokabelheft. Ohne den Genitiv waere die
+   Deklination nicht zu erkennen - und damit der Kasus nicht zu bestimmen. */
+function lemmaZeile(wort) {
+    const g = (wort.middle || '').trim();
+    return g ? wort.latin + ', ' + g : wort.latin;
+}
+
+/* Lange Formen (discipulōrum, amphitheātrī) sind breiter als ihr Platz und
+   wurden an beiden Enden abgeschnitten - mitten im Wort, also unlesbar.
+   Statt die Rolle breiter zu machen (dann ueberlappen sich die Plaetze)
+   schrumpft die Schrift, bis sie hineinpasst. */
+function passeSchriftAn(el) {
+    /* Das Lemma FEHLT im Paradigma-Modus - dort steht es ueber dem Regal,
+       weil es zehnmal dasselbe Wort waere. Ohne diese Wache griff die
+       Schleife auf null zu und warf; in jsdom fiel das nicht auf, weil es
+       dort gar keine Breiten gibt und die Funktion vorher aussteigt.
+       Gefunden im Browser, nicht im Test. */
+    ['.form', '.lemma'].forEach(wahl => {
+        const t = el.querySelector(wahl);
+        if (!t) return;
+        const platz = el.clientWidth;
+        if (!platz || !t.scrollWidth) return;
+        const faktor = platz / t.scrollWidth;
+        if (faktor >= 1) return;
+        const jetzt = parseFloat(getComputedStyle(t).fontSize);
+        t.style.fontSize = Math.max(7, jetzt * faktor * 0.97) + 'px';
+    });
+}
+
+/** Setzt die Rolle mittig auf ihren Platz - in Fensterkoordinaten. */
+function legeAufPlatz(el, platz) {
+    const p = platz.el.getBoundingClientRect();
+    el.style.width = Math.round(p.width) + 'px';
+    el.style.left = '0px';
+    el.style.top = '0px';
+    const r = el.getBoundingClientRect();
+    const x = p.left + (p.width - r.width) / 2;
+    const y = p.top + (p.height - r.height) / 2;
+    setze(el, x, y);
+    el._heim = { x, y };
+}
+
+function setze(el, x, y) {
+    el.style.setProperty('--tx', x + 'px');
+    el.style.setProperty('--ty', y + 'px');
+    /* DIE DREHUNG GEHOERT IN DIESELBE EIGENSCHAFT. Sie stand als eigene
+       Regel (.rolle.gestreut { transform: rotate(...) }) im Stylesheet und
+       war damit wirkungslos: Dieser Inline-Stil ueberschreibt sie, und zwar
+       jedes Mal, wenn ein Pergament gesetzt wird - also immer. Auf dem
+       Schirm lagen zehn kerzengerade Pergamente in Reih und Glied statt
+       eines Haufens. Im Browser gesehen, nicht gerechnet. */
+    const dreh = el.style.getPropertyValue('--dreh');
+    el.style.transform = 'translate(' + x + 'px,' + y + 'px)'
+        + (dreh && dreh !== '0deg' ? ' rotate(' + dreh + ')' : '');
+}
+
+/* ---------- Ziehen UND Tippen ----------
+   HTML5-Drag-and-Drop faellt aus: dragstart feuert auf iOS-Safari nie.
+   Pointer Events decken Maus, Finger und Stift in einem Pfad ab. */
+function zieherAnhaengen(el) {
+    let ziehtAb = null, start = null, bewegt = 0;
+
+    el.addEventListener('pointerdown', e => {
+        if (!laeuft) return;
+        /* Was schon sitzt, bleibt liegen: Ein richtig eingeordnetes Pergament
+           ist Teil der Tabelle, die am Ende dastehen soll - es wieder
+           herauszuziehen waere nur ein Weg, sich die eigene Lösung kaputt zu
+           machen. */
+        if (el.classList.contains('fest')) return;
+        e.preventDefault();
+        // Sonst reisst der Zug ab, sobald der Finger die Rolle verlaesst.
+        // In try/catch, weil setPointerCapture bei einem Zeiger, den das
+        // Element nicht wirklich haelt, wirft - und dann bliebe der Rest
+        // des Handlers liegen und die Rolle unbeweglich.
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        const r = el.getBoundingClientRect();
+        ziehtAb = { x: e.clientX - r.left, y: e.clientY - r.top };
+        start = { x: e.clientX, y: e.clientY };
+        bewegt = 0;
+        el.classList.add('greift');
+    });
+
+    el.addEventListener('pointermove', e => {
+        if (!ziehtAb) return;
+        bewegt = Math.max(bewegt, Math.hypot(e.clientX - start.x, e.clientY - start.y));
+        setze(el, e.clientX - ziehtAb.x, e.clientY - ziehtAb.y);
+        zeigeZiel(e.clientX, e.clientY);
+    });
+
+    const los = e => {
+        if (!ziehtAb) return;
+        ziehtAb = null;
+        el.classList.remove('greift');
+        document.querySelectorAll('.fach.ziel').forEach(f => f.classList.remove('ziel'));
+
+        // Kaum bewegt? Dann war es ein Tipp - Rolle merken, Fach folgt.
+        if (bewegt < 10) { waehle(el); return; }
+
+        const fach = fachUnter(e.clientX, e.clientY);
+        if (fach) { einsortieren(el, fach); return; }
+        /* Im Paradigma-Modus darf man ein Pergament auch wieder AUS dem Fach
+           holen und aufs Pult zurueckziehen - sonst sitzt ein Fehlgriff fest,
+           bis man ihn auf ein anderes Fach schiebt. Das Fach wird dabei frei. */
+        if (modus === 'paradigma' && el._fach) {
+            el._fach._rolle = null;
+            el._fach = null;
+            el._platz.el.classList.add('belegt');
+            legeAufPlatz(el, el._platz);
+            anzeige();
+            return;
+        }
+        zurueck(el);
+    };
+    el.addEventListener('pointerup', los);
+    el.addEventListener('pointercancel', los);
+}
+
+function fachUnter(x, y) {
+    return [...document.querySelectorAll('.fach')].find(f => {
+        const r = f.getBoundingClientRect();
+        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    }) || null;
+}
+
+function zeigeZiel(x, y) {
+    const treffer = fachUnter(x, y);
+    document.querySelectorAll('.fach').forEach(f => f.classList.toggle('ziel', f === treffer));
+}
+
+function waehle(el) {
+    if (gewaehlt === el) { el.classList.remove('gewaehlt'); gewaehlt = null; return; }
+    if (gewaehlt) gewaehlt.classList.remove('gewaehlt');
+    gewaehlt = el;
+    el.classList.add('gewaehlt');
+}
+
+document.getElementById('regal').addEventListener('click', e => {
+    const fach = e.target.closest('.fach');
+    if (!fach || !gewaehlt || !laeuft) return;
+    const el = gewaehlt;
+    gewaehlt = null;
+    el.classList.remove('gewaehlt');
+    einsortieren(el, fach);
+});
+
+/* ---------- Einsortieren ---------- */
+function einsortieren(el, fach) {
+    /* IM PARADIGMA-MODUS WIRD BEIM LEGEN NICHT GEURTEILT (Entscheidung des
+       Fachlehrers): Das Pergament bleibt liegen, geprueft wird erst, wenn
+       alle zehn da sind, und die falschen muessen danach neu einsortiert
+       werden. Das zwingt dazu, das ganze Paradigma zu durchdenken, statt
+       Fach fuer Fach zu probieren. */
+    if (modus === 'paradigma') { legeInsFach(el, fach); return; }
+
+    const keys = el.dataset.keys.split(',');
+    const passt = keys.indexOf(fach.dataset.key) !== -1;
+    const schluessel = phSchluessel(el._daten);
+    versuche++;
+
+    /* Die Trophaeen-Zaehler laufen auch in der Wiederholung weiter - sie
+       zaehlen Fleiss. Einen Vokabelkasten gibt es hier bewusst nicht: Nicht
+       das Wort soll oefter kommen, sondern das Phaenomen (siehe oben). */
+    LudiProgress.recordCategoryAttempt('Substantiv', passt);
+
+    if (!passt) {
+        fehler++;
+        // Verfehltes Phaenomen wiegt schwerer - gedeckelt, damit eine Runde
+        // nicht in einer einzigen Endung steckenbleibt.
+        phGewicht[schluessel] = Math.min(PH_MAX, (phGewicht[schluessel] || 1) * 2);
+        LudiReview.merken(wdh, el._daten);
+        fach.classList.add('daneben');
+        setTimeout(() => fach.classList.remove('daneben'), 260);
+        zurueck(el);
+        anzeige();
+        return;
+    }
+
+    if (LudiReview.laeuft(wdh)) LudiReview.treffer(wdh);
+    // Gewusst heisst: etwas weniger dringend, aber nie unter normal.
+    if (phGewicht[schluessel]) phGewicht[schluessel] = Math.max(1, phGewicht[schluessel] / 2);
+
+    fach.classList.add('treffer');
+    setTimeout(() => fach.classList.remove('treffer'), 220);
+
+    const r = fach.getBoundingClientRect();
+    el.style.transition = 'transform 0.22s ease-in, opacity 0.22s ease-in';
+    setze(el, r.left + (r.width - el.getBoundingClientRect().width) / 2, r.top + r.height * 0.25);
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 230);
+
+    el._platz.rolle = null;
+    el._platz.el.classList.remove('belegt');
+    zahl++;
+
+    // Die zweite Lesart zeigen - genau dafuer ist die Mehrdeutigkeit da.
+    if (keys.length > 1) {
+        doppel++;
+        const andere = keys.filter(k => k !== fach.dataset.key).map(feldLabel);
+        melde('Richtig – und auch ' + andere.join(' und ') + '.');
+    }
+
+    if (LudiReview.laeuft(wdh)) {
+        const naechste = LudiReview.naechste(wdh);
+        if (naechste) setTimeout(() => neueRolle(naechste), 260);
+        else setTimeout(endeWiederholung, 400);
+    } else {
+        // Der Takt zieht an - aber nur, wenn das Pult nicht schon voll laeuft.
+        if (plaetze.filter(p => p.rolle).length < PLAETZE * BREMSE_AB) {
+            takt = Math.max(TAKT_MIN, takt * TAKT_FAKTOR);
+        }
+    }
+    anzeige();
+}
+
+/* ---------- Paradigma: legen, pruefen, korrigieren ---------- */
+
+/* Legen. Ein Fach traegt genau ein Pergament; wer auf ein belegtes legt,
+   TAUSCHT - abweisen waere die unfreundlichere Haelfte derselben Regel, und
+   beim Umsortieren einer Tabelle tauscht man dauernd. */
+function legeInsFach(el, fach) {
+    if (fach.classList.contains('sitzt')) {
+        melde('Das Fach stimmt schon – das bleibt so.');
+        zurueck(el);
+        return;
+    }
+    const vorher = fach._rolle;
+    const altesFach = el._fach || null;
+
+    if (vorher && vorher !== el) {
+        if (altesFach) { altesFach._rolle = vorher; vorher._fach = altesFach; setzeInsFach(vorher, altesFach); }
+        else { vorher._fach = null; legeAufPlatz(vorher, vorher._platz); vorher._platz.el.classList.add('belegt'); }
+    } else if (altesFach) {
+        altesFach._rolle = null;
+    }
+
+    if (!altesFach && el._platz) el._platz.el.classList.remove('belegt');
+    fach._rolle = el;
+    el._fach = fach;
+    setzeInsFach(el, fach);
+    anzeige();
+}
+
+function setzeInsFach(el, fach) {
+    const r = fach.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    setze(el, r.left + (r.width - b.width) / 2, r.top + (r.height - b.height) / 2);
+}
+
+/* Wie viele der zehn liegen schon im Regal? */
+function paradigmaGelegt() {
+    return document.querySelectorAll('.fach').length
+        ? Array.prototype.filter.call(document.querySelectorAll('.fach'), f => f._rolle).length
+        : 0;
+}
+
+/* Pruefen. Richtige bleiben FEST liegen (sie sind Teil der Tabelle, die am
+   Ende dastehen soll), falsche kehren auf den Haufen zurueck. */
+function pruefeParadigma() {
+    const faecherEl = Array.prototype.slice.call(document.querySelectorAll('.fach'));
+    if (faecherEl.some(f => !f._rolle)) {
+        melde('Erst alle zehn legen, dann prüfen.');
+        return;
+    }
+    paradigmaRunden++;
+    let richtig = 0;
+    faecherEl.forEach(f => {
+        const el = f._rolle;
+        if (f.classList.contains('sitzt')) { richtig++; return; }
+        const keys = el.dataset.keys.split(',');
+        const passt = keys.indexOf(f.dataset.key) !== -1;
+        versuche++;
+        /* Wie in den anderen Modi: Kategorie-Zaehler ja, Vokabelkasten nein.
+           Gezaehlt wird hier EINMAL je Pergament und Pruefung - nicht je
+           Hinlegen, sonst zaehlte blosses Herumschieben als Leistung. */
+        LudiProgress.recordCategoryAttempt('Substantiv', passt);
+        if (passt) {
+            richtig++;
+            f.classList.add('sitzt');
+            el.classList.add('fest');
+            el.style.setProperty('--dreh', '0deg');
+            setzeInsFach(el, f);
+            if (keys.length > 1) doppel++;
+        } else {
+            fehler++;
+            f.classList.add('daneben');
+            setTimeout(() => f.classList.remove('daneben'), 400);
+            f._rolle = null;
+            el._fach = null;
+            el._platz.el.classList.add('belegt');
+            legeAufPlatz(el, el._platz);
+        }
+    });
+
+    zahl = richtig;
+    anzeige();
+    if (richtig === faecherEl.length) { paradigmaGeschafft(); return; }
+    melde(richtig + ' von ' + faecherEl.length + ' sitzen – die anderen liegen wieder auf dem Pult.');
+}
+
+function paradigmaGeschafft() {
+    paradigmaFertig++;
+    const ohneFehler = paradigmaRunden === 1;
+    melde(ohneFehler
+        ? 'Vollständig – und auf Anhieb richtig!'
+        : 'Vollständig! (' + paradigmaRunden + ' Durchgänge)');
+    const knopf = document.getElementById('btn-pruefen');
+    if (knopf) knopf.textContent = 'Nächste Deklination';
+}
+
+function zurueck(el) {
+    const h = el._heim;
+    el.classList.add('zurueck');
+    setze(el, h.x, h.y);
+    setTimeout(() => el.classList.remove('zurueck'), 320);
+}
+
+let meldeTimer = null;
+function melde(text) {
+    const m = document.getElementById('k-melder');
+    m.textContent = text;
+    clearTimeout(meldeTimer);
+    meldeTimer = setTimeout(() => { m.textContent = ''; }, 2200);
+}
+
+function anzeige() {
+    document.getElementById('k-zahl').textContent = zahl;
+    document.getElementById('k-fehler').textContent = fehler;
+    const r = document.getElementById('k-runde');
+    if (modus === 'paradigma') {
+        const knopf = document.getElementById('btn-pruefen');
+        if (knopf) {
+            knopf.style.display = 'inline-block';
+            /* Der Knopf ist gesperrt, solange nicht alle zehn liegen - sonst
+               klickt man ihn aus Versehen und bekommt nur eine Meldung. */
+            const alleDa = paradigmaGelegt() === faecher.length;
+            knopf.disabled = !alleDa && knopf.textContent === 'Prüfen';
+        }
+        r.textContent = paradigmaGelegt() + ' von ' + faecher.length + ' gelegt'
+            + (paradigmaFertig ? '  ·  ' + paradigmaFertig + ' fertig' : '');
+        return;
+    }
+    if (LudiReview.laeuft(wdh)) {
+        const f = LudiReview.fortschritt(wdh);
+        // Gedeckelt: Zwischen der letzten richtigen Rolle und endeWiederholung
+        // steht der Zeiger schon hinter der Liste - ohne das zeigte die Leiste
+        // fuer einen Moment 'Wiederholung 6 von 5'.
+        r.textContent = 'Wiederholung ' + Math.min(f.nummer, f.gesamt) + ' von ' + f.gesamt;
+    } else r.textContent = '';
+}
+
+/* ---------- Ende der ersten Runde ---------- */
+function ende() {
+    laeuft = false;
+    clearTimeout(timer);
+    document.querySelectorAll('.rolle').forEach(r => r.remove());
+    plaetze.forEach(p => { p.rolle = null; p.el.classList.remove('belegt'); });
+
+    LudiProgress.saveGameResult('scrinium', zahl, Math.max(1, versuche));
+    // Getrennte Bestleistung je Modus: Zehn Faecher sind eine andere Aufgabe,
+    // und eine gemeinsame Zahl waere im leichteren Modus nie zu schlagen.
+    const fach = modus === 'numerus' ? 'rollen-numerus' : 'rollen';
+    const best = LudiProgress.getBest('scrinium', fach) || 0;
+    const neuerRekord = zahl > best;
+
+    /* recordBest gibt die frisch freigeschaltete Trophaee zurueck. Gezeigt
+       werden sie am RUNDENENDE, nicht waehrend des Laufs - aus demselben
+       Grund wie bei Issa: Ein Popup mitten im Sortieren kostet genau die
+       Rolle, die es feiern wollte. Deshalb bindet auch dieses Spiel
+       achievementToast.js nicht ein. */
+    const trophaeen = [];
+    if (neuerRekord) {
+        const r = LudiProgress.recordBest('scrinium', fach, zahl);
+        if (r && r.unlock) trophaeen.push(r.unlock);
+    }
+    const d = LudiProgress.recordBest('scrinium', 'doppelformen', doppel);
+    if (d && d.unlock) trophaeen.push(d.unlock);
+
+    document.getElementById('ende-titel').textContent = 'Das Pult ist voll';
+    document.getElementById('ende-text').textContent =
+        zahl + (zahl === 1 ? ' Rolle' : ' Rollen') + ' eingeordnet, ' +
+        fehler + (fehler === 1 ? ' Griff' : ' Griffe') + ' daneben.';
+    const bestZeile = neuerRekord
+        ? 'Neue Bestleistung!'
+        : 'Bestleistung: ' + Math.max(best, zahl) + ' Rollen.';
+    /* Das Unlock traegt { id, tier, tierName, threshold, icon, title, unit } -
+       kein 'wert'. Die Stufe ist die Nachricht, nicht die Zahl. */
+    const trophaeenZeile = trophaeen.map(function (t) {
+        return t.icon + ' ' + t.title + ' in ' + t.tierName;
+    }).join(' · ');
+    document.getElementById('ende-best').textContent =
+        bestZeile + (doppel ? '  Davon ' + doppel + ' mehrdeutige Formen.' : '') +
+        (trophaeenZeile ? '  ' + trophaeenZeile : '');
+
+    const knopf = document.getElementById('btn-review');
+    if (LudiReview.anzahl(wdh) > 0) {
+        knopf.textContent = LudiReview.knopfText(wdh, 'Form', 'Formen');
+        knopf.style.display = '';
+    } else knopf.style.display = 'none';
+
+    document.getElementById('ende').style.display = 'flex';
+}
+
+/* ---------- Die Wiederholungsrunde ----------
+   Ohne Takt und ohne Pultgrenze: Das Spiel ist entschieden, wiederholt wird
+   nur noch. Eine Rolle nach der anderen, so lange, bis die Liste durch ist -
+   EIN Durchgang, nicht bis alles sitzt. */
+function starteWiederholung() {
+    document.getElementById('ende').style.display = 'none';
+    const erste = LudiReview.start(wdh);
+    if (!erste) return;
+    bauePlaetze();
+    clearTimeout(timer);
+    laeuft = true;
+    gewaehlt = null;
+    anzeige();
+    neueRolle(erste);
+}
+
+function endeWiederholung() {
+    laeuft = false;
+    const bilanz = LudiReview.beenden(wdh);
+    document.querySelectorAll('.rolle').forEach(r => r.remove());
+    plaetze.forEach(p => { p.rolle = null; p.el.classList.remove('belegt'); });
+
+    document.getElementById('ende-titel').textContent = 'Wiederholung geschafft';
+    document.getElementById('ende-text').textContent =
+        'Beim zweiten Mal saßen ' + bilanz.richtig + ' von ' + bilanz.gesamt + '.';
+    document.getElementById('ende-best').textContent = '';
+    document.getElementById('btn-review').style.display = 'none';
+    document.getElementById('ende').style.display = 'flex';
+    anzeige();
+}
+
+/* Beim Drehen oder Groessenwechsel liegen die Rollen sonst daneben. */
+window.addEventListener('resize', () => {
+    plaetze.forEach(p => { if (p.rolle) { legeAufPlatz(p.rolle, p); passeSchriftAn(p.rolle); } });
+});
+</script>
+</body>
+</html>

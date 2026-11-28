@@ -37,6 +37,24 @@
             overflow: hidden;
         }
 
+        /* Die zwei Pergamentbögen: der Startbildschirm und die Spielfläche.
+           Das Aussehen kommt aus theme.css, hier steht nur, wie breit und wie
+           hoch sie im Vollbild-Layout stehen dürfen. */
+        .game-container {
+            max-width: 800px;
+            align-items: center;
+        }
+        #game-area { flex: 1 1 auto; min-height: 0; }
+        #start-screen { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+
+        .header-area { margin-bottom: 10px; padding-bottom: 6px; }
+            .sentence-box { margin-bottom: 14px; padding: 18px 14px; min-height: 90px; }
+            .sentence-text { font-size: 1.8rem; }
+            .syntax-grid { gap: 10px; margin-bottom: 14px; }
+            .btn-syntax { font-size: 1rem; padding: 8px 4px; }
+            .road-container { padding: 8px 10px; }
+        }
+
         .header-area {
             width: 100%; max-width: 800px;
             display: flex; justify-content: space-between; align-items: center;
@@ -82,19 +100,11 @@
             flex-grow: 1; margin-bottom: 25px;
         }
 
+        /* Aussehen steht in theme.css. Hier nur Anordnung und Maß: Die
+           Satzglied-Knöpfe zentrieren ihre Beschriftung über zwei Zeilen. */
         .btn-syntax {
-            background: var(--putz);
-            border: 2px solid var(--wand-tief);
-            color: var(--ink-soft);
             font-size: 1.3rem;
-            font-family: var(--font-display);
-            font-weight: bold;
-            border-radius: 10px;
-            cursor: pointer;
-            box-shadow: 0 5px 12px rgba(80, 60, 30, 0.12);
             display: flex; align-items: center; justify-content: center;
-            touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-            transition: background 0.1s, border-color 0.1s;
         }
         .btn-syntax:not(:disabled):active {
             background: var(--wand);
@@ -143,32 +153,19 @@
             text-align: center; color: var(--ink); box-shadow: var(--schatten-tief); }
         .feedback-title { color: var(--pompeji); font-family: var(--font-display); font-size: 1.6rem; margin-bottom: 15px; }
         .feedback-text { font-size: 1.1rem; line-height: 1.5; color: var(--ink-soft); margin-bottom: 25px; }
-        /* Die beiden Handlungsknöpfe trugen noch Gold mit schwarzer Schrift. Sie
-           tragen jetzt denselben Porphyr wie überall sonst - als background-color
-           plus background-image, nicht als Kurzschreibweise: Die würde das Bild
-           gleich wieder entfernen. */
-        .btn-close, .btn-main {
-            background-color: var(--pompeji);
-            background-image: url('assets/ui/porphyr.jpg');
-            background-size: 260px auto; background-position: center;
-            color: var(--marmor); border: 2px solid #6d1f1f;
-            font-family: var(--font-display); font-weight: bold;
-            border-radius: 30px; cursor: pointer; text-decoration: none;
-            text-transform: uppercase; box-shadow: var(--schatten);
-            touch-action: manipulation;
-        }
-        .btn-close { padding: 12px 35px; font-size: 1.1rem; }
-        .btn-main  { padding: 15px 40px; font-size: 1.2rem; margin-top: 20px; }
-        .btn-close:hover, .btn-main:hover { filter: brightness(1.14); }
+        /* Aussehen steht in theme.css - hier nur der Abstand nach oben. */
+        .btn-main { margin-top: 20px; }
 
         /* Endbildschirm */
-        .end-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: var(--wand); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 200; text-align: center;
-        }
 
         .notice-box { max-width: 600px; }
-    </style>
+        /* Der Pergamentrand kostet oben und unten Platz. Auf kurzen oder
+           schmalen Schirmen ruecken die Teile deshalb enger zusammen, damit
+           die Meilensteine unten im Bild bleiben - sie sind die
+           Fortschrittsanzeige, und unter der Kante nuetzen sie nichts.
+           Gemessen ohne diese Regel: 43 px zu hoch auf 360x740. */
+        @media (max-height: 760px), (max-width: 520px) {
+        </style>
 </head>
 <body>
 <a href="index.html" id="global-menu-btn" onclick="return confirm('Zurück zum Hauptmenü? Der aktuelle Fortschritt in dieser Runde geht verloren.');" title="Zurück zum Hauptmenü">🏠</a>
@@ -177,18 +174,25 @@
     <div class="saeule-links" aria-hidden="true"></div>
     <div class="saeule-rechts" aria-hidden="true"></div>
 
-    <div class="end-screen" id="start-screen" style="display: flex; position: relative; height: auto; padding: 20px 15px;">
-        <h1 style="color: var(--pompeji); font-size: 2.2rem; margin-bottom: 15px; font-family: 'Georgia', serif; text-transform: uppercase;">Via Rōmāna</h1>
+    <div class="game-container start-screen" id="start-screen">
+        <h1 class="seiten-titel" style="font-size: 2.2rem; margin-bottom: 15px;">Via Rōmāna</h1>
         <div class="notice-box">
             <h3>📜 Der Auftrag:</h3>
             <p>Du siehst einen lateinischen Satz. Ein Wort ist <span style="color: var(--markiert); font-weight: bold;">blau markiert</span> - bestimme, welches Satzglied es ist: <strong>Subjekt</strong>, <strong>Prädikat</strong>, <strong>Akkusativ-Objekt</strong> oder <strong>Genitiv-Attribut</strong>.</p>
             <p style="margin-top: 10px; font-weight: bold; color: var(--pompeji);">Achtung: Die Satzglieder werden ab und zu durcheinandergewürfelt! Verlass dich auf die Endung, nicht auf die Position im Satz.</p>
             <p style="margin-top: 10px; font-size: 0.9rem; color: var(--ink-soft);">🔴🟡🟢 Auch hier gilt der Vokabelkasten: Wörter, die noch nicht sitzen, kommen häufiger dran. Am Ende kannst du falsch bestimmte Sätze direkt nochmal üben.</p>
         </div>
-        <button class="btn-main" id="btn-start-game">Reise beginnen!</button>
+        <button class="btn-main" id="btn-start-game">Satzglieder bestimmen</button>
+        <button class="btn-main" id="btn-start-abl" style="margin-top: 10px;">Nur Ablativ: Welche Funktion?</button>
+        <p style="margin-top: 8px; font-size: 0.85rem; color: var(--ink-soft); max-width: 42ch;">
+            Der zweite Modus geht eine Ebene tiefer: Der Ablativ kann sehr vieles,
+            und hier bestimmst du, <em>was</em> er im Satz tut &mdash; wann, wo, woher,
+            womit, mit wem. Gefragt ist immer ein Ablativ. Woran man die Funktion
+            erkennt, steht nach jeder Antwort dabei. Ab Lektion 7.
+        </p>
     </div>
 
-    <div id="game-area" style="display: none; width: 100%; flex-direction: column; align-items: center; height: 100%;">
+    <div class="game-container" id="game-area" style="display: none;">
     <div class="header-area">
         <div class="title">Via Rōmāna</div>
         <div class="task-instruction" id="task-instruction">Bestimme das blau markierte Satzglied!</div>
@@ -205,7 +209,22 @@
         <button class="btn-syntax" id="btn-dat">Dativ-Objekt</button>
         <button class="btn-syntax" id="btn-attr">Genitiv-Attribut</button>
         <button class="btn-syntax" id="btn-abl">Ablativ (Handlungsträger)</button>
-        <button class="btn-syntax" id="btn-adv">Adverbiale Bestimmung (Ablativ)</button>
+        <button class="btn-syntax" id="btn-adv">Adverbiale Bestimmung</button>
+    </div>
+
+    <!-- Zweite Reihe: der Ablativ-Modus fragt nicht nach dem Satzglied, sondern
+         nach der FUNKTION - und zwar mit dem Fragewort, das man im Unterricht
+         stellt. Der Fachbegriff steht danach in der Erklärung.
+
+         KEIN "Wohin?": Die Richtungsangabe steht im Akkusativ, nicht im
+         Ablativ - Begründung bei verfuegbareAdvKeys(). Der Knopf stand hier,
+         solange der Modus sie mitstellte. -->
+    <div class="syntax-grid" id="abl-grid" style="display: none;">
+        <button class="btn-syntax" data-adv="zeit">Wann?</button>
+        <button class="btn-syntax" data-adv="ort">Wo?</button>
+        <button class="btn-syntax" data-adv="herkunft">Woher?</button>
+        <button class="btn-syntax" data-adv="mittel">Womit?</button>
+        <button class="btn-syntax" data-adv="begleitung">Mit wem?</button>
     </div>
 
     <div class="road-container">
@@ -236,16 +255,19 @@
     </div>
 
     <div class="end-screen" id="end-screen">
-        <h1 style="color: var(--pompeji); font-size: 3rem; margin-bottom: 20px; font-family: 'Georgia', serif;" id="end-title">Roma erreicht!</h1>
+        <h1 class="seiten-titel" style="font-size: 3rem; margin-bottom: 20px; text-transform: none;" id="end-title">Roma erreicht!</h1>
         <p style="font-size: 1.3rem; max-width: 600px; line-height: 1.5; margin-bottom: 15px; padding: 0 20px;" id="end-msg"></p>
         <p id="box-summary" style="font-size: 1rem; color: var(--ink-soft); margin-bottom: 15px;"></p>
-        <button class="btn-main" id="btn-review" style="background: var(--falsch); color: #fff; display: none;">📚 Fehler wiederholen</button>
+        <button class="btn-main wiederholen" id="btn-review" style="display: none;">📚 Fehler wiederholen</button>
         <button class="btn-main" onclick="location.reload()">Neue Reise starten</button>
-        <a href="index.html" class="btn-main" style="background: var(--wand-tief); color: var(--ink); font-size: 1rem;">Zurück zur Übersicht</a>
+        <a href="index.html" class="btn-main zweitrangig">Zurück zur Übersicht</a>
     </div>
 
+    <script src="fehlerbanner.js"></script>
+    <script src="zoomsperre.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
+    <script src="review.js"></script>
     <script src="achievementToast.js"></script>
     <script src="lessonFilter.js"></script>
     <script src="nounEngine.js"></script>
@@ -282,15 +304,18 @@
         let verbPool = [];
         let activePool = [];
         let maxSelectedLesson = 0;
+        let modus = 'satzglied';        // 'satzglied' oder 'ablativ'
+        let currentAdvKey = null;       // im Ablativ-Modus: welche Funktion ist gesucht?
+        let advReihum = 0;              // reihum über die Funktionen, damit keine untergeht
 
-        let missedItems = [];
-        let isReviewMode = false;
-        let reviewQueue = [];
-        let reviewIdx = 0;
-        let reviewCorrectCount = 0;
+        const wdh = LudiReview.neu();   // Buchfuehrung in review.js
 
         window.onload = function() {
-            document.getElementById('btn-start-game').addEventListener('click', promptLessonsAndStart);
+            document.getElementById('btn-start-game').addEventListener('click', () => promptLessonsAndStart('satzglied'));
+            document.getElementById('btn-start-abl').addEventListener('click', () => promptLessonsAndStart('ablativ'));
+            document.querySelectorAll('#abl-grid [data-adv]').forEach(b => {
+                b.onclick = () => checkAnswer(b.getAttribute('data-adv'));
+            });
             document.getElementById('btn-sub').onclick = () => checkAnswer("sub");
             document.getElementById('btn-praed').onclick = () => checkAnswer("praed");
             document.getElementById('btn-obj').onclick = () => checkAnswer("obj");
@@ -301,15 +326,46 @@
             document.getElementById('btn-review').addEventListener('click', startReview);
         };
 
-        function promptLessonsAndStart() {
+        function promptLessonsAndStart(gewaehlterModus) {
             if (typeof globalVocabularyPool === 'undefined') {
                 alert("Fehler: vocabulary.js nicht gefunden!"); return;
             }
             LessonFilter.show(globalVocabularyPool, function(filteredPool, selectedLessonNumbers) {
                 activePool = filteredPool;
                 maxSelectedLesson = selectedLessonNumbers ? Math.max(...selectedLessonNumbers) : 999;
+                modus = gewaehlterModus || 'satzglied';
+                // Der Ablativ-Modus lebt von den Ablativ-Funktionen; vor L7 gäbe
+                // es nur die Richtungsangabe, und dann wäre nichts zu entscheiden.
+                if (modus === 'ablativ' && maxSelectedLesson < SentenceEngine.ADVERBIAL_LESSON) {
+                    alert("Die Funktionen des Ablativs kommen ab Lektion " + SentenceEngine.ADVERBIAL_LESSON + " dran.\n\n" +
+                          "Bis dahin gibt es als adverbiale Bestimmung nur die Richtungsangabe im Akkusativ - da wäre nichts zu unterscheiden. " +
+                          "Wähle bitte mehr Lektionen, oder übe solange die Satzglieder.");
+                    return;
+                }
                 startGame();
             });
+        }
+
+        /* Welche Funktionen stehen bei dieser Lektionsauswahl zur Wahl? Kommt aus
+           der Engine, damit die Knöpfe nicht eigene Lektionszahlen mitschleppen. */
+        /* Welche Funktionen bietet der ABLATIV-Modus an?
+
+           Nur die im Ablativ. Die Richtungsangabe steht im AKKUSATIV
+           (in/ad + Akk., Pontes L3) und war hier zuerst mit dabei - absichtlich,
+           wegen des Kontrasts in urbem (wohin?) gegen in urbe (wo?).
+           Im Unterricht ist genau das durchgefallen: Ein Modus, der
+           "Nur Ablativ: Welche Funktion?" heisst, fragt dann nach der Funktion
+           eines Wortes, das gar kein Ablativ ist. Wer den Kasus noch lernt, kann
+           daraus nur schliessen, die Richtungsangabe sei auch einer.
+
+           Der Kontrast ist nicht verloren - er steht jetzt im Hinweis unter der
+           Loesung bei "Wo?" (ADVERBIALE[...].hinweis in sentenceEngine.js), also
+           dort, wo er erklaert wird, statt dort, wo er verwirrt. */
+        function verfuegbareAdvKeys() {
+            return SentenceEngine.ADVERBIALE
+                .filter(t => t.kasus === 'abl')
+                .filter(t => t.lektion <= maxSelectedLesson)
+                .map(t => t.key);
         }
 
         function startGame() {
@@ -323,12 +379,45 @@
 
             correctCount = 0;
             currentRoundIdx = 0;
-            missedItems = [];
-            isReviewMode = false;
+            LudiReview.zuruecksetzen(wdh);
 
             document.getElementById('start-screen').style.display = 'none';
             document.getElementById('end-screen').style.display = 'none';
             document.getElementById('game-area').style.display = 'flex';
+
+            // Nur die Knöpfe zeigen, die zum Modus UND zur Lektion passen.
+            // Vorher standen immer alle sieben Satzglieder da - eine siebte
+            // Klasse las dort "Dativ-Objekt" (L9) und "Handlungsträger" (L15),
+            // obwohl beide nie die richtige Antwort sein konnten.
+            const satzgliedGrid = document.querySelector('.syntax-grid');
+            satzgliedGrid.style.display = modus === 'satzglied' ? '' : 'none';
+            document.getElementById('abl-grid').style.display = modus === 'ablativ' ? '' : 'none';
+
+            const ROLLE_AB = { sub: 1, praed: 1, obj: 1, attr: SentenceEngine.ATTRIBUT_LESSON,
+                               adv: SentenceEngine.RICHTUNG_LESSON, dat: SentenceEngine.DATIVOBJEKT_LESSON,
+                               abl: SentenceEngine.PASSIV_LESSON };
+            Object.keys(ROLLE_AB).forEach(r => {
+                const btn = document.getElementById('btn-' + r);
+                if (btn) btn.style.display = maxSelectedLesson >= ROLLE_AB[r] ? '' : 'none';
+            });
+            const erlaubt = verfuegbareAdvKeys();
+            document.querySelectorAll('#abl-grid [data-adv]').forEach(b => {
+                b.style.display = erlaubt.indexOf(b.getAttribute('data-adv')) !== -1 ? '' : 'none';
+            });
+            advReihum = 0;
+
+            // Probe: Lässt sich mit dieser Auswahl überhaupt EIN Ablativsatz
+            // bauen? Lieber hier sagen, dass die Auswahl zu schmal ist, als
+            // mitten im Spiel. Dasselbe Muster wie startDefense() im Kastell.
+            if (modus === 'ablativ' && !buildAblativRound()) {
+                alert("In dieser Lektionsauswahl findet sich kein Satz mit einer adverbialen Bestimmung.\n\n" +
+                      "Die Wörter dafür (Zeit, Ort, Mittel, Begleitung ...) verteilen sich über den ganzen Lehrgang. " +
+                      "Wähle bitte einen Bereich - „bis Lektion 15“ statt einer einzelnen Lektion.");
+                document.getElementById('game-area').style.display = 'none';
+                document.getElementById('start-screen').style.display = 'flex';
+                return;
+            }
+            advReihum = 0;
 
             resetWagon();
             nextQuestion();
@@ -347,6 +436,7 @@
         // direkt hinter seinem Bezugswort, worauf sich auch die Erklärung bezieht.
         function buildRound(forced) {
             if (forced) return forced;
+            if (modus === 'ablativ') return buildAblativRound();
 
             for (let versuch = 0; versuch < 10; versuch++) {
                 const satz = SentenceEngine.build({
@@ -370,18 +460,72 @@
             return null;
         }
 
+        /* Im Ablativ-Modus wird die gesuchte Funktion REIHUM vorgegeben und dann
+           so lange gebaut, bis sie im Satz steht. Würfelte man den Satz einfach
+           aus, käme heraus, was die Engine gerade häufig baut, und die selteneren
+           Funktionen kämen kaum dran - gemessen traf es die Herkunft und die
+           Begleitung, deren Wörter über den ganzen Lehrgang verstreut stehen. */
+        function buildAblativRound() {
+            const keys = verfuegbareAdvKeys();
+            if (!keys.length) return null;
+            const beginn = advReihum % keys.length;
+            advReihum++;
+
+            // Reihum, aber nicht stur: Wer eine EINZELNE Lektion auswählt, hat
+            // für manche Funktionen kein einziges passendes Wort im Topf - die
+            // Funktionswörter (hōra, silva, gladius ...) stehen über den ganzen
+            // Lehrgang verstreut. Vorher gab die Funktion in dem Fall null
+            // zurück, und nextQuestion las darauf .words: Das Spiel stürzte ab,
+            // sobald jemand nur L15 anklickte. Jetzt rückt es zur nächsten
+            // Funktion weiter und gibt erst auf, wenn KEINE geht.
+            let ersatz = null;
+            for (let n = 0; n < keys.length; n++) {
+                const gewuenscht = keys[(beginn + n) % keys.length];
+                for (let versuch = 0; versuch < 30; versuch++) {
+                    // advKey sagt der Engine, WELCHE Funktion sie bauen soll - und sie
+                    // schränkt dafür auch den Verbtopf ein, wo es nötig ist (eine
+                    // Richtungsangabe braucht ein Bewegungsverb). Ohne das kam die
+                    // Richtungsangabe gemessen in 2,5 % der Runden vor statt in 17 %.
+                    const satz = SentenceEngine.build({
+                        nounPool: nounPool, verbPool: verbPool,
+                        maxLesson: maxSelectedLesson, wordOrder: 'natural',
+                        advKey: gewuenscht
+                    });
+                    if (!satz) continue;
+                    const idx = satz.tokens.findIndex(t => t.role === 'adv');
+                    if (idx === -1) continue;
+
+                    const runde = {
+                        words: satz.tokens.map(t => ({ w: t.text, role: t.role, lemma: t.lemma, exp: t.exp })),
+                        targetIdx: idx,
+                        role: satz.tokens[idx].role,
+                        advKey: satz.tokens[idx].advKey,
+                        explanation: satz.tokens[idx].exp,
+                        trackLemma: satz.tokens[idx].lemma
+                    };
+                    if (runde.advKey === gewuenscht) return runde;
+                    if (!ersatz) ersatz = runde;   // falls die Wunschfunktion nicht kommt
+                }
+                if (ersatz) return ersatz;
+            }
+            return null;
+        }
+
         function nextQuestion(forced) {
             roundLocked = false;
             const round = buildRound(forced);
             currentWords = round.words;
             currentTargetIdx = round.targetIdx;
             currentTargetRole = round.role;
+            currentAdvKey = round.advKey || null;
             currentExplanation = round.explanation;
             currentTrackLemma = round.trackLemma;
 
-            document.getElementById('task-instruction').innerText = isReviewMode
-                ? `Wiederholung ${reviewIdx + 1} von ${reviewQueue.length}`
-                : `Satz ${currentRoundIdx + 1} von ${totalRounds} - bestimme das markierte Satzglied!`;
+            document.getElementById('task-instruction').innerText = LudiReview.laeuft(wdh)
+                ? `Wiederholung ${LudiReview.fortschritt(wdh).nummer} von ${LudiReview.fortschritt(wdh).gesamt}`
+                : (modus === 'ablativ'
+                    ? `Satz ${currentRoundIdx + 1} von ${totalRounds} - welche Frage beantwortet das markierte Wort?`
+                    : `Satz ${currentRoundIdx + 1} von ${totalRounds} - bestimme das markierte Satzglied!`);
 
             let htmlOutput = "";
             currentWords.forEach((item, idx) => {
@@ -393,6 +537,7 @@
             for (const id of ['btn-sub', 'btn-praed', 'btn-obj', 'btn-dat', 'btn-attr', 'btn-abl', 'btn-adv']) {
                 document.getElementById(id).disabled = false;
             }
+            document.querySelectorAll('#abl-grid [data-adv]').forEach(b => { b.disabled = false; });
         }
 
         function checkAnswer(chosenRole) {
@@ -401,19 +546,26 @@
             for (const id of ['btn-sub', 'btn-praed', 'btn-obj', 'btn-dat', 'btn-attr', 'btn-abl', 'btn-adv']) {
                 document.getElementById(id).disabled = true;
             }
+            document.querySelectorAll('#abl-grid [data-adv]').forEach(b => { b.disabled = true; });
 
-            const isCorrect = (chosenRole === currentTargetRole);
-            LudiProgress.recordVocabAttempt(currentTrackLemma, isCorrect);
+            // Im Ablativ-Modus wird die FUNKTION verglichen, nicht das Satzglied.
+            const isCorrect = modus === 'ablativ'
+                ? (chosenRole === currentAdvKey)
+                : (chosenRole === currentTargetRole);
+            // Die Wiederholungsrunde zaehlt nicht in den Vokabelkasten.
+            if (!LudiReview.laeuft(wdh)) LudiProgress.recordVocabAttempt(currentTrackLemma, isCorrect);
 
             // Achievement-Kategorie ist das abgefragte Satzglied selbst.
+            // Der Zaehler laeuft in der Wiederholung weiter - Absicht, kein Vergessen:
+            // Trophaeen zaehlen Fleiss, der Vokabelkasten steuert die Auswahl.
             const unlock = LudiProgress.recordCategoryAttempt(ROLE_CATEGORY[currentTargetRole], isCorrect);
             if (unlock) AchievementToast.show(unlock);
 
-            if (isReviewMode) {
-                if (isCorrect) reviewCorrectCount++;
+            if (LudiReview.laeuft(wdh)) {
+                if (isCorrect) LudiReview.treffer(wdh);
             } else {
                 if (isCorrect) { correctCount++; updateWagon(); }
-                else { missedItems.push({ words: currentWords, targetIdx: currentTargetIdx, role: currentTargetRole, explanation: currentExplanation, trackLemma: currentTrackLemma }); }
+                else { LudiReview.merken(wdh, { words: currentWords, targetIdx: currentTargetIdx, role: currentTargetRole, explanation: currentExplanation, trackLemma: currentTrackLemma }); }
             }
 
             // Artikel steht mit im Namen, weil die Rollen unterschiedliche Genera haben.
@@ -432,7 +584,15 @@
             } else {
                 title.innerText = "🧭 Nicht ganz...";
             }
-            showModal(`Das war ${isCorrect ? "" : "nicht "}${roleNames[currentTargetRole]}.\n\n${currentExplanation}`);
+            if (modus === 'ablativ') {
+                // Die Erklärung nennt Funktion und Frage bereits. Bei einer
+                // richtigen Antwort wäre eine zweite Zeile darüber nur Wiederholung.
+                const eintrag = SentenceEngine.ADVERBIALE.find(t => t.key === currentAdvKey);
+                const kopf = isCorrect ? '' : `Gesucht war: ${eintrag ? eintrag.frage : 'eine andere Funktion'}\n\n`;
+                showModal(kopf + currentExplanation);
+            } else {
+                showModal(`Das war ${isCorrect ? "" : "nicht "}${roleNames[currentTargetRole]}.\n\n${currentExplanation}`);
+            }
         }
 
         function updateWagon() {
@@ -452,10 +612,10 @@
         function closeModal() {
             document.getElementById('feedback-modal').style.display = 'none';
 
-            if (isReviewMode) {
-                reviewIdx++;
-                if (reviewIdx < reviewQueue.length) {
-                    nextQuestion(reviewQueue[reviewIdx]);
+            if (LudiReview.laeuft(wdh)) {
+                const naechsteRunde = LudiReview.naechste(wdh);
+                if (naechsteRunde) {
+                    nextQuestion(naechsteRunde);
                 } else {
                     endReview();
                 }
@@ -484,35 +644,32 @@
                 `Dein Vokabelkasten (${nounPool.length + verbPool.length} Wörter in dieser Auswahl): 🔴 ${summary.red}  🟡 ${summary.yellow}  🟢 ${summary.green}`;
 
             const reviewBtn = document.getElementById('btn-review');
-            if (missedItems.length > 0) {
+            if (LudiReview.anzahl(wdh) > 0) {
                 reviewBtn.style.display = 'inline-block';
-                reviewBtn.innerText = `📚 ${missedItems.length} falsche Antwort(en) wiederholen`;
+                reviewBtn.innerText = `📚 ${LudiReview.anzahl(wdh)} falsche Antwort(en) wiederholen`;
             } else {
                 reviewBtn.style.display = 'none';
             }
         }
 
         function startReview() {
-            reviewQueue = [...missedItems].sort(() => Math.random() - 0.5);
-            reviewIdx = 0;
-            reviewCorrectCount = 0;
-            isReviewMode = true;
+            const ersteRunde = LudiReview.start(wdh);
 
             document.getElementById('end-screen').style.display = 'none';
             document.getElementById('game-area').style.display = 'flex';
 
-            nextQuestion(reviewQueue[reviewIdx]);
+            nextQuestion(ersteRunde);
         }
 
         function endReview() {
-            isReviewMode = false;
+            const bilanz = LudiReview.beenden(wdh);
             document.getElementById('game-area').style.display = 'none';
             document.getElementById('end-screen').style.display = 'flex';
             document.getElementById('btn-review').style.display = 'none';
             document.getElementById('box-summary').innerText = '';
 
             document.getElementById('end-title').innerText = "Wiederholung geschafft!";
-            document.getElementById('end-msg').innerHTML = `Du hast alle <strong>${reviewQueue.length}</strong> zuvor falschen Sätze nochmal analysiert und dabei <strong>${reviewCorrectCount}</strong> davon jetzt richtig bestimmt.`;
+            document.getElementById('end-msg').innerHTML = `Du hast alle <strong>${bilanz.gesamt}</strong> zuvor falschen Sätze nochmal analysiert und dabei <strong>${bilanz.richtig}</strong> davon jetzt richtig bestimmt.`;
         }
     </script>
 </body>

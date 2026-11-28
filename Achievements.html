@@ -4,14 +4,30 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Trophäensammlung - Lūdī Rōmānī</title>
+    <script src="fehlerbanner.js"></script>
     <script src="progress.js"></script>
     <link rel="stylesheet" href="theme.css">
     <style>
         :root {
-            --tier-bronze: #b08d57;
-            --tier-silver: #c8ccd0;
-            --tier-gold: #e5c34d;
-            --tier-diamond: #b9e6ff;
+            /* DIE STUFENFARBEN SIND SCHRIFTFARBEN - und waren als solche
+               unlesbar. Beim Messen für die drei neuen Stufen kam heraus:
+               Auf dem Kartengrund (--putz, #f4ecdb) lagen die vier alten bei
+               Bronze 2,63 · Silber 1,37 · Gold 1,46 · Diamant 1,13. Nötig
+               sind 4,5. „Diamant erreicht!" stand also praktisch unsichtbar
+               da - ausgerechnet die Zeile, die die Belohnung ausspricht.
+               Das Metall ist geblieben, nur dunkler: Bronze 5,30 · Silber
+               4,96 · Gold 5,03 · Diamant 4,97 (ein tiefes Stahlblau - ein
+               helles Diamantblau IST auf hellem Grund nicht lesbar zu
+               bekommen). Alle vier auch auf --wand noch über 4,1. */
+            --tier-bronze: #7d5a2b;
+            --tier-silver: #5f666c;
+            --tier-gold: #7d6010;
+            --tier-diamond: #356b86;
+            /* Die drei römischen Ehren darüber, gemessen auf --putz:
+               Lorbeer 4,82 · Purpur 10,19 · Triumphus 5,84. */
+            --tier-lorbeer: #3f7332;
+            --tier-purpur: #5f1b4e;
+            --tier-triumphus: #96410e;
         }
         * { box-sizing: border-box; }
         body {
@@ -25,6 +41,49 @@
             align-items: center;
         }
         .header-section { text-align: center; margin-bottom: 10px; }
+
+        /* Name und Titel. Farben und Rand kommen aus theme.css - hier nur
+           Maße und Anordnung (siehe die Knopf-Regel im Projektbuch). */
+        .profil {
+            max-width: 1000px; margin: 0 auto 18px; padding: 14px 18px;
+            background: var(--putz-hell); border: 2px solid var(--wand-tief);
+            border-radius: 10px;
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+            justify-content: center;
+        }
+        .profil-anrede { font-size: 1.15rem; color: var(--ink); }
+        .profil-anrede b { color: var(--pompeji); }
+        .profil label { font-size: .95rem; color: var(--ink); }
+        .profil input[type="text"] {
+            font: inherit; font-size: 1rem; padding: 6px 10px; width: 11em;
+            border: 2px solid var(--wand-tief); border-radius: 6px;
+            background: #fff; color: var(--ink);
+        }
+        .titel-wahl { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        /* Die weibliche Form auf der Titelkarte - etwas zurückgenommen, aber
+           lesbar: Sie ist nicht der Zweitname, sondern die zweite Form.
+           `--ink` auf `--putz-hell`, nur kleiner. */
+        .titel-form { font-size: .85em; opacity: .85; }
+        /* Die Titelknöpfe sind Antwortknöpfe: hell auf Putz, nicht
+           porphyrrot - hier wird gewählt, nicht gehandelt. */
+        .titel-wahl .antwort-btn { padding: 6px 12px; font-size: .95rem; }
+        .titel-wahl .antwort-btn[aria-pressed="true"] {
+            outline: 3px solid var(--pompeji); outline-offset: 1px;
+        }
+
+        /* Der Stufenfilter. */
+        .stufen-filter {
+            max-width: 1000px; margin: 0 auto 10px;
+            display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+        }
+        .stufen-filter .antwort-btn { padding: 5px 11px; font-size: .9rem; }
+        .stufen-filter .antwort-btn[aria-pressed="true"] {
+            outline: 3px solid var(--pompeji); outline-offset: 1px;
+        }
+        .filter-leer {
+            max-width: 1000px; margin: 0 auto; text-align: center;
+            color: var(--ink); opacity: .8; padding: 14px;
+        }
 
         /* Lorbeerkranz als Emblem über der Überschrift. Als Rahmen um den Titel
            taugt er nicht - der Titel ist breiter als seine Öffnung, und der
@@ -86,6 +145,44 @@
         }
         .achievement-card.locked { opacity: 0.55; filter: grayscale(0.6); }
 
+        /* ---------- Ehrentitel ----------
+           Breiter als die Trophäenkarten (ein Titel trägt einen Satz
+           Erklärung), aber im selben Material. Ein noch nicht verliehener
+           Titel wird NICHT ausgegraut wie eine gesperrte Trophäe: Er ist
+           kein verpasster Erfolg, sondern ein Ziel - deshalb bleibt er
+           lesbar und zeigt nur, wie weit es noch ist. */
+        .titel-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 16px; width: 100%; max-width: 1000px; margin-bottom: 10px;
+        }
+        .titel-karte {
+            background: var(--putz);
+            border: 2px solid var(--bronze);
+            border-left: 6px solid var(--bronze);
+            border-radius: 12px; padding: 16px;
+            box-shadow: 0 4px 10px rgba(80, 60, 30, 0.22);
+        }
+        .titel-karte.verliehen { border-left-color: var(--tier-purpur); }
+        .titel-name {
+            font-family: var(--font-display); font-size: 1.25rem;
+            color: var(--pompeji);                 /* 6,40 auf --putz */
+            margin-bottom: 2px;
+        }
+        .titel-karte.verliehen .titel-name { color: var(--tier-purpur); }  /* 10,19 */
+        .titel-stand {
+            font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;
+            color: var(--ink-soft); margin-bottom: 8px;
+        }
+        .titel-karte.verliehen .titel-stand { color: var(--tier-purpur); font-weight: bold; }
+        .titel-rom {
+            font-size: 0.88rem; line-height: 1.5; color: var(--ink);
+            margin-bottom: 10px;
+        }
+        .titel-bedingung { font-size: 0.82rem; color: var(--ink-soft); margin-top: 6px; }
+        .titel-bedingung.erfuellt { color: var(--richtig); }   /* 5,44 auf --putz */
+        .titel-bedingung b { color: var(--ink); }
+
         .badge-img { width: 64px; height: 64px; flex-shrink: 0; object-fit: contain; }
 
         .achievement-info { flex: 1; min-width: 0; }
@@ -95,7 +192,35 @@
         .tier-silver-text { color: var(--tier-silver); }
         .tier-gold-text { color: var(--tier-gold); }
         .tier-diamond-text { color: var(--tier-diamond); }
+        .tier-lorbeer-text { color: var(--tier-lorbeer); }
+        .tier-purpur-text { color: var(--tier-purpur); }
+        .tier-triumphus-text { color: var(--tier-triumphus); }
         .tier-none-text { color: var(--ink-soft); }
+
+        /* Die drei neuen Stufen haben noch KEIN eigenes Abzeichenbild - die
+           vier vorhandenen sind eigenständige Zeichnungen (300x300), kein
+           umgefärbtes Motiv, lassen sich also nicht nachbauen. Bis die drei
+           Bilder da sind, trägt die Karte das Diamant-Abzeichen und
+           unterscheidet die Stufe durch einen farbigen Ring. Das ist kein
+           Notbehelf, der etwas verdeckt: Die Stufe steht daneben im Klartext,
+           und der Ring nimmt ihre Farbe auf. */
+        .badge-ring {
+            border-radius: 50%;
+            padding: 3px;
+            display: inline-block;
+            line-height: 0;
+        }
+        .badge-ring.tier-lorbeer-ring { box-shadow: 0 0 0 3px var(--tier-lorbeer); }
+        .badge-ring.tier-purpur-ring { box-shadow: 0 0 0 3px var(--tier-purpur); }
+        .badge-ring.tier-triumphus-ring { box-shadow: 0 0 0 3px var(--tier-triumphus); }
+
+        /* Wo eine Leiter kürzer ist als sieben Stufen, steht am Ende nicht
+           Triumphus - und das muss dastehen, sonst sucht jemand ewig nach
+           einer Stufe, die es für diese Trophäe gar nicht gibt. */
+        .hoechststufe {
+            font-size: 0.72rem; color: var(--ink-soft);
+            text-transform: uppercase; letter-spacing: 1px;
+        }
 
         .progress-track {
             background: var(--putz-hell); border-radius: 5px; height: 10px; overflow: hidden; margin-bottom: 4px;
@@ -125,24 +250,69 @@
     <a href="index.html" class="home-link">← Zurück zum Hauptmenü</a>
     <div class="total-badge" id="total-badge">Lade Fortschritt...</div>
 
-    <div class="section-title">🎖️ Allgemeine Erfolge</div>
+    <!-- Name und Titel. Steht ÜBER den Ehrentiteln: Was man trägt, zuerst -
+         woher man es hat, gleich darunter. -->
+    <div class="profil">
+        <div class="profil-anrede" id="profil-anrede"></div>
+        <label>Dein Name: <input type="text" id="profil-name" maxlength="20"
+               autocomplete="off" placeholder="z. B. Marcus"></label>
+        <div class="titel-wahl" id="titel-wahl"></div>
+    </div>
+
+    <!-- Nach Stufe filtern (November 2026, gewünscht). Die Knöpfe entstehen
+         aus TIER_NAMES, damit sie nicht von der Leiter abdriften. -->
+    <div class="stufen-filter" id="stufen-filter"></div>
+
+    <!-- Die Ehrentitel stehen GANZ OBEN: Sie krönen die Sammlung darunter,
+         und wer die Seite öffnet, soll zuerst sehen, worauf das Ganze
+         hinausläuft. -->
+    <div class="section-title" id="titel-ueberschrift">🏛️ Ehrentitel</div>
+    <div class="titel-grid" id="titel-grid"></div>
+
+    <div class="section-title" id="titel-allgemein">🎖️ Allgemeine Erfolge</div>
     <div class="achievement-grid" id="fixed-grid"></div>
 
-    <div class="section-title">📖 Formen &amp; Wortarten</div>
+    <div class="section-title" id="titel-bestleistung">🏆 Bestleistungen</div>
+    <div class="achievement-grid" id="best-grid"></div>
+
+    <div class="section-title" id="titel-formen">📖 Formen &amp; Wortarten</div>
     <div class="achievement-grid" id="category-grid"></div>
     <div class="empty-note" id="empty-note" style="display:none;">
         Noch keine formen-spezifischen Erfolge freigeschaltet. Spiel z.B. Circus Maximus oder das Formen-Kastell, um hier Fortschritt zu sammeln!
     </div>
+    <div class="filter-leer" id="filter-leer" style="display:none;"></div>
 
     <script>
-        const BADGE_IMAGES = ['', 'assets/achievements/badge_bronze.png', 'assets/achievements/badge_silver.png', 'assets/achievements/badge_gold.png', 'assets/achievements/badge_diamond.png'];
-        const TIER_CLASSES = ['tier-none-text', 'tier-bronze-text', 'tier-silver-text', 'tier-gold-text', 'tier-diamond-text'];
+        /* Ein Eintrag je Stufe, in der Reihenfolge von TIER_NAMES.
+           Alle sieben haben seit November 2026 ihr eigenes Abzeichen; der
+           Ring bleibt bei den drei neuen trotzdem stehen, weil ihre Farbe
+           dort die Stufe zusätzlich trägt. `null` heißt: kein Ring. */
+        const STUFEN = [
+            { bild: 'assets/achievements/badge_bronze.png',    text: 'tier-bronze-text',    ring: null },
+            { bild: 'assets/achievements/badge_silver.png',    text: 'tier-silver-text',    ring: null },
+            { bild: 'assets/achievements/badge_gold.png',      text: 'tier-gold-text',      ring: null },
+            { bild: 'assets/achievements/badge_diamond.png',   text: 'tier-diamond-text',   ring: null },
+            { bild: 'assets/achievements/badge_lorbeer.png',   text: 'tier-lorbeer-text',   ring: 'tier-lorbeer-ring' },
+            { bild: 'assets/achievements/badge_purpur.png',    text: 'tier-purpur-text',    ring: 'tier-purpur-ring' },
+            { bild: 'assets/achievements/badge_triumphus.png', text: 'tier-triumphus-text', ring: 'tier-triumphus-ring' }
+        ];
 
         function renderCard(a) {
             const hasTier = a.tier > 0;
-            const badgeSrc = hasTier ? BADGE_IMAGES[a.tier] : BADGE_IMAGES[1]; // ungefärbt zeigen wir trotzdem Bronze-Silhouette, aber gesperrt
-            const tierLabel = hasTier ? `${LudiProgress.TIER_NAMES[a.tier - 1]} erreicht!` : 'Noch nicht freigeschaltet';
-            const tierClass = TIER_CLASSES[a.tier];
+            /* Ungeholt zeigen wir trotzdem die Bronze-Silhouette, aber gesperrt. */
+            const stufe = STUFEN[Math.max(a.tier, 1) - 1];
+            const badgeSrc = stufe.bild;
+            /* Wo die Leiter kürzer ist als sieben Stufen, heißt die oberste
+               eben Diamant, Lorbeer oder Purpur - und das wird gesagt. */
+            const oberste = LudiProgress.TIER_NAMES[a.thresholds.length - 1];
+            const amEnde = hasTier && a.tier === a.thresholds.length;
+            const tierLabel = hasTier
+                ? `${LudiProgress.TIER_NAMES[a.tier - 1]} erreicht!` +
+                  (amEnde && a.thresholds.length < LudiProgress.TIER_NAMES.length
+                      ? ` <span class="hoechststufe">Höchststufe</span>` : '')
+                : 'Noch nicht freigeschaltet';
+            const tierClass = hasTier ? stufe.text : 'tier-none-text';
+            const ringClass = hasTier && stufe.ring ? ' ' + stufe.ring : '';
             const maxThreshold = a.thresholds[a.thresholds.length - 1];
             const progressBase = a.tier > 0 ? a.thresholds[a.tier - 1] : 0;
             const progressTarget = a.nextThreshold !== null ? a.nextThreshold : maxThreshold;
@@ -155,7 +325,7 @@
 
             return `
                 <div class="achievement-card ${hasTier ? '' : 'locked'}">
-                    <img class="badge-img" src="${badgeSrc}" alt="${LudiProgress.TIER_NAMES[Math.max(a.tier,1) - 1]}-Abzeichen">
+                    <span class="badge-ring${ringClass}"><img class="badge-img" src="${badgeSrc}" alt="${LudiProgress.TIER_NAMES[Math.max(a.tier,1) - 1]}-Abzeichen"></span>
                     <div class="achievement-info">
                         <div class="achievement-title">${a.icon} ${a.title}</div>
                         <div class="achievement-tier-label ${tierClass}">${tierLabel}</div>
@@ -166,27 +336,200 @@
             `;
         }
 
-        function render() {
-            const overview = LudiProgress.getAchievementOverview();
-            const totalUnlocked = overview.reduce((sum, a) => sum + a.tier, 0);
-            const totalPossible = overview.length * 4;
-            document.getElementById('total-badge').innerText = `${totalUnlocked} von ${totalPossible} Stufen freigeschaltet`;
-
-            const fixedIds = ['streak', 'total', 'mastery', 'days'];
-            const fixed = overview.filter(a => fixedIds.includes(a.id));
-            const categories = overview.filter(a => !fixedIds.includes(a.id));
-
-            document.getElementById('fixed-grid').innerHTML = fixed.map(renderCard).join('');
-
-            if (categories.length === 0) {
-                document.getElementById('empty-note').style.display = 'block';
-                document.getElementById('category-grid').innerHTML = '';
-            } else {
-                document.getElementById('empty-note').style.display = 'none';
-                document.getElementById('category-grid').innerHTML = categories.map(renderCard).join('');
-            }
+        function renderTitel(t) {
+            const bed = t.bedingungen.map(b => {
+                const fertig = b.wert >= b.anzahl;
+                /* Gedeckelt angezeigt: Wer 27 Trophäen auf Silber hat und 15
+                   braucht, liest „15 von 15" und nicht „27 von 15".
+                   Ein Zusatz in Klammern stand hier zuerst - er wiederholte
+                   bei einer noch offenen Bedingung schlicht dieselbe Zahl
+                   („0 von 3 (du hast 0)"). Im Browser gesehen. */
+                return `<div class="titel-bedingung ${fertig ? 'erfuellt' : ''}">` +
+                       `${fertig ? '✓' : '·'} <b>${Math.min(b.wert, b.anzahl)} von ${b.anzahl}</b> ` +
+                       `Trophäen auf ${b.stufenName} oder höher</div>`;
+            }).join('');
+            return `
+                <div class="titel-karte ${t.verliehen ? 'verliehen' : ''}">
+                    <div class="titel-name">${t.icon} ${t.titel}${t.titelW ? ' <span class="titel-form">/ ' + t.titelW + '</span>' : ''}</div>
+                    <div class="titel-stand">${t.verliehen ? 'verliehen' : t.anteil + ' % des Weges'}</div>
+                    <div class="titel-rom">${t.rom}</div>
+                    <div class="progress-track"><div class="progress-fill" style="width:${t.anteil}%"></div></div>
+                    ${bed}
+                </div>
+            `;
         }
 
+    /* ---------- NAME UND TITEL ----------
+       DER NAME WIRD NIE ALS HTML EINGESETZT. Er kommt aus einem Eingabefeld
+       und landet über `textContent` auf dem Schirm, nicht über innerHTML -
+       sonst schriebe sich jemand ein `<img onerror=...>` als Namen und das
+       liefe bei ihm selbst (und auf einem geteilten iPad beim Nächsten).
+       Dasselbe gilt im Hauptmenü. */
+    function zeigeProfil() {
+        /* Rückfall wie überall auf dieser Seite: Direkt nach einer
+           Auslieferung kann diese Datei schon neu sein und progress.js noch
+           aus dem Zwischenspeicher kommen (GitHub Pages, max-age=600). Ohne
+           ihn bliebe die ganze Seite bei „Lade Fortschritt..." stehen. */
+        if (!LudiProgress.getTitel || !LudiProgress.waehlbareTitel) {
+            document.querySelector('.profil').style.display = 'none';
+            return;
+        }
+        const profil = LudiProgress.getProfil();
+        const titel = LudiProgress.getTitel();
+        const anrede = document.getElementById('profil-anrede');
+        anrede.textContent = '';
+        const salve = document.createElement('span');
+        salve.textContent = profil.name ? 'Salvē, ' : '';
+        const wer = document.createElement('b');
+        wer.textContent = profil.name ? profil.name : titel.titel;
+        anrede.appendChild(salve);
+        anrede.appendChild(wer);
+        if (profil.name) {
+            const zusatz = document.createElement('span');
+            zusatz.textContent = ' · ' + titel.icon + ' ' + titel.titel;
+            anrede.appendChild(zusatz);
+        }
+
+        const feld = document.getElementById('profil-name');
+        if (document.activeElement !== feld) feld.value = profil.name;
+
+        /* Die Knöpfe neu bauen - es können welche dazugekommen sein, seit
+           die Seite offen ist (ein Titel wird beim Spielen verliehen). */
+        const wahl = document.getElementById('titel-wahl');
+        wahl.textContent = '';
+        LudiProgress.waehlbareTitel().forEach(t => {
+            const b = document.createElement('button');
+            b.className = 'antwort-btn';
+            b.type = 'button';
+            b.textContent = t.icon + ' ' + t.titel;
+            b.title = t.rom || '';
+            b.setAttribute('aria-pressed', String(t.id === titel.id));
+            b.addEventListener('click', () => { LudiProgress.setTitel(t.id); zeigeProfil(); });
+            wahl.appendChild(b);
+        });
+    }
+
+    /* ---------- DER STUFENFILTER ----------
+       Gefiltert wird auf GENAU eine Stufe, nicht „ab" - gewünscht war, „dass
+       nur Achievements mit der Stufe Bronze/Silber usw. angezeigt werden".
+       Die Knöpfe entstehen aus TIER_NAMES, damit sie nicht von der Leiter
+       abdriften: Wer eine achte Stufe einbaut, bekommt den Knopf umsonst. */
+    let stufenFilter = null;          // null = alle
+
+    function baueFilter() {
+        const leiste = document.getElementById('stufen-filter');
+        leiste.textContent = '';
+        const eintraege = [{ wert: null, text: 'Alle' }]
+            .concat(LudiProgress.TIER_NAMES.map((n, i) => ({ wert: i + 1, text: n })))
+            .concat([{ wert: 0, text: 'Noch offen' }]);
+        eintraege.forEach(e => {
+            const b = document.createElement('button');
+            b.className = 'antwort-btn';
+            b.type = 'button';
+            b.textContent = e.text;
+            b.setAttribute('aria-pressed', String(stufenFilter === e.wert));
+            b.addEventListener('click', () => { stufenFilter = e.wert; render(); });
+            leiste.appendChild(b);
+        });
+    }
+
+        function render() {
+            const overview = LudiProgress.getAchievementOverview();
+            /* Beide Zahlen aus EINER Quelle. Hier stand `overview.length * 4`
+               - und dieselbe feste Vier noch einmal im Hauptmenü. Seit die
+               Leitern verschieden lang sind (sieben Stufen, wo es nach oben
+               offen ist, weniger unter einer Decke), wäre das an beiden
+               Stellen gleichzeitig falsch.
+
+               DER RÜCKFALL IST NICHT ZIERRAT. GitHub Pages schickt
+               `Cache-Control: max-age=600` (gemessen am laufenden Stand), und
+               jede Datei hat ihr eigenes Zehn-Minuten-Fenster: Direkt nach
+               einer Auslieferung kann ein iPad diese Seite schon neu haben,
+               `progress.js` aber noch aus dem Zwischenspeicher. Ohne den
+               Rückfall wirft die Zeile dann, die Trophäenseite bleibt bei
+               „Lade Fortschritt..." stehen und der Fehlerbanner erscheint -
+               im Unterricht, für zehn Minuten, ohne dass irgendetwas kaputt
+               wäre. */
+            const summe = LudiProgress.getTierSummary
+                ? LudiProgress.getTierSummary()
+                : { freigeschaltet: overview.reduce((s, a) => s + a.tier, 0),
+                    moeglich: overview.reduce((s, a) => s + a.thresholds.length, 0) };
+            document.getElementById('total-badge').innerText =
+                `${summe.freigeschaltet} von ${summe.moeglich} Stufen freigeschaltet`;
+
+            /* Jede Trophäe sagt selbst, wohin sie gehört (`bereich` in
+               progress.js). Vorher stand hier eine feste Liste von vier
+               Kennungen, und alles andere galt als Wortart - eine neue
+               Trophäe landete damit stillschweigend im falschen Abschnitt. */
+            /* Der Stufenfilter greift HIER, nicht in renderCard: Sonst
+               stünden die Überschriften über leeren Abschnitten, und ein
+               leerer Abschnitt sieht nach einem Fehler aus. */
+            const passt = a => stufenFilter === null || a.tier === stufenFilter;
+            const ausBereich = n => overview.filter(a => (a.bereich || 'allgemein') === n && passt(a));
+            const fixed = ausBereich('allgemein');
+            const bestleistungen = ausBereich('bestleistung');
+            const categories = ausBereich('kategorie');
+
+            /* Die Ehrentitel kommen aus einer eigenen Quelle, nicht aus der
+               Übersicht: Sonst zählte jeder Titel in „X von Y Stufen" mit
+               und verwässerte genau die Zahl, die er krönt.
+               Mit demselben Rückfall wie oben - direkt nach einer
+               Auslieferung kann progress.js noch aus dem Zwischenspeicher
+               kommen und die Funktion fehlen. */
+            const titel = LudiProgress.getEhrentitel ? LudiProgress.getEhrentitel() : [];
+            document.getElementById('titel-grid').innerHTML = titel.map(renderTitel).join('');
+            /* Ohne Titel auch keine Überschrift - sonst stünde dort ein
+               leerer Abschnitt, und das sieht nach einem Fehler aus. */
+            /* Bei gesetztem Stufenfilter bleiben die Ehrentitel weg: Sie
+               haben gar keine Stufe, stuenden also unter jedem Filter
+               unveraendert da - und sahen dann aus, als haetten sie die
+               gewaehlte. */
+            const titelSichtbar = titel.length && stufenFilter === null;
+            document.getElementById('titel-grid').style.display = titelSichtbar ? '' : 'none';
+            document.getElementById('titel-ueberschrift').style.display = titelSichtbar ? '' : 'none';
+
+            document.getElementById('fixed-grid').innerHTML = fixed.map(renderCard).join('');
+            /* Über die ID, nicht über den Index: Eine Nummer in
+               querySelectorAll bricht still, sobald jemand einen Abschnitt
+               einfügt - und dann versteckt sich der falsche. */
+            document.getElementById('titel-allgemein').style.display = fixed.length ? '' : 'none';
+            document.getElementById('best-grid').innerHTML = bestleistungen.map(renderCard).join('');
+            // Die Karte steht auch ungeholt da - wie in den anderen Abschnitten:
+            // Ein Ziel, das man sieht, ist ein Ziel. Weg bleibt die Überschrift nur,
+            // wenn es GAR keine Bestleistungs-Trophäe mehr gibt.
+            document.getElementById('titel-bestleistung').style.display = bestleistungen.length ? '' : 'none';
+
+            /* Die Hinweiszeile „noch nichts gespielt" gehört zum
+               UNGEFILTERTEN Stand. Mit gesetztem Filter wäre sie falsch: Dass
+               gerade keine Gold-Kategorie da ist, heißt nicht, dass man keine
+               Formen geübt hat. */
+            const kategorienGesamt = overview.filter(a => (a.bereich || 'allgemein') === 'kategorie').length;
+            document.getElementById('empty-note').style.display =
+                (kategorienGesamt === 0 && stufenFilter === null) ? 'block' : 'none';
+            document.getElementById('category-grid').innerHTML = categories.map(renderCard).join('');
+            document.getElementById('titel-formen').style.display = categories.length ? '' : 'none';
+
+            /* Bleibt vom Filter gar nichts übrig, muss das DASTEHEN. Eine
+               leere Seite sieht aus, als wäre etwas kaputt - und man sieht
+               nicht, dass man selbst einen Filter gesetzt hat. */
+            const leer = document.getElementById('filter-leer');
+            const nichts = !fixed.length && !bestleistungen.length && !categories.length;
+            if (nichts && stufenFilter !== null) {
+                const name = stufenFilter === 0 ? 'offen' : LudiProgress.TIER_NAMES[stufenFilter - 1];
+                leer.textContent = stufenFilter === 0
+                    ? 'Keine einzige Trophäe steht mehr auf null — alle sind angefangen.'
+                    : 'Noch keine Trophäe steht auf ' + name + '. Mit „Alle" siehst du wieder alles.';
+                leer.style.display = 'block';
+            } else {
+                leer.style.display = 'none';
+            }
+
+            baueFilter();
+        }
+
+        zeigeProfil();
+        document.getElementById('profil-name')
+            .addEventListener('input', e => { LudiProgress.setName(e.target.value); zeigeProfil(); });
         render();
     </script>
 </body>

@@ -4,12 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Pronomina! - Der Pronomen-Detektiv</title>
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
+    <script src="review.js"></script>
     <script src="achievementToast.js"></script>
     <script src="lessonFilter.js"></script>
     <script src="nounEngine.js"></script>
     <script src="verbEngine.js"></script>
+    <!-- Nur wegen LudiFormen.gleicheSchreibung: Zwei Antworten, die nur ein
+         Laengenstrich trennt, darf es nicht geben. Die Regel steht an EINER
+         Stelle (formen.js) und nicht noch einmal hier. -->
+    <script src="formen.js"></script>
     <link rel="stylesheet" href="theme.css">
     <style>
 
@@ -26,34 +32,11 @@
             padding: 15px;
         }
 
-        h1 {
-            color: var(--pompeji);
-            font-family: var(--font-display);
-            text-transform: uppercase;
-            font-size: 1.8rem;
-            margin-bottom: 5px;
-            text-align: center;
-            letter-spacing: 2px;
-            text-shadow: 2px 2px 4px rgba(80, 60, 30, 0.22);
-        }
-
-        .subtitle { font-family: var(--font-display); font-style: italic; color: var(--ink-soft); margin-bottom: 15px; text-align: center; }
-
         .game-container {
-            width: 100%;
             max-width: 650px;
-            background: var(--putz);
-            border: 4px solid var(--bronze);
-            border-radius: 12px;
-            padding: 25px;
-            box-shadow: 0 8px 25px rgba(80, 60, 30, 0.22);
-            position: relative;
-            min-height: 420px;
-            display: flex;
-            flex-direction: column;
+            min-height: 420px;   /* kommt mit weniger aus */
         }
 
-        .start-screen { text-align: center; padding: 10px; }
 
         .notice-box { margin: 20px 0; }
 
@@ -87,32 +70,9 @@
         }
         .translation-hint .blank { font-weight: bold; color: var(--pompeji); }
 
-        .options-grid {
-            display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; flex-grow: 1;
-        }
-
-        .opt-btn {
-            background: linear-gradient(#800000, #5a0000);
-            border: 3px solid var(--gold); color: var(--marmor);
-            padding: 16px 5px; font-size: 1.15rem; font-weight: bold; font-family: var(--font-display);
-            border-radius: 8px; cursor: pointer; box-shadow: 0 4px 8px rgba(80, 60, 30, 0.12);
-            transition: background 0.1s; text-align: center; touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .opt-btn:not(:disabled):active { background: #4a0000; color: #fff; }
-
-        .feedback-overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(244, 236, 219, 0.96); border-radius: 12px;
-            display: none; flex-direction: column; align-items: center; justify-content: center;
-            padding: 25px; text-align: center; z-index: 10;
-        }
-        .feedback-title { font-family: var(--font-display); font-size: 1.8rem; margin-bottom: 15px; }
-        .feedback-explanation { font-size: 1.1rem; line-height: 1.55; margin-bottom: 25px; max-width: 500px; }
 
 
-        .correct { background: var(--richtig) !important; border-color: #fff !important; color: #fff; }
-        .wrong { background: var(--falsch) !important; border-color: #fff !important; color: #fff; }
+
     </style>
 </head>
 <body>
@@ -122,8 +82,8 @@
     <div class="saeule-links" aria-hidden="true"></div>
     <div class="saeule-rechts" aria-hidden="true"></div>
 
-    <h1>🔍 Pronomina!</h1>
-    <div class="subtitle">Der Pronomen-Detektiv</div>
+    <h1 class="seiten-titel">🔍 Pronomina!</h1>
+    <div class="seiten-untertitel">Der Pronomen-Detektiv</div>
 
     <div class="trenner" style="max-width: 650px;" aria-hidden="true"></div>
 
@@ -132,12 +92,14 @@
         <!-- START: MODUS-AUSWAHL -->
         <div id="start-screen" class="start-screen">
             <h2 style="font-family: var(--font-display); color: var(--ink); margin-bottom: 15px;">Welchen Fall willst du lösen?</h2>
+
             <div class="notice-box" style="border-color:#a33; background:rgba(170,50,50,0.08);">
                 <h3>⚠️ Noch nicht auf Cursus umgestellt</h3>
-                <p>Die Sätze dieses Spiels sind handkuratiert und benutzen den Pontes-Wortschatz.
-                   Im Cursus kommen Possessiv- und reflexive Personalpronomina erst in Lektion 15,
-                   <em>is, ea, id</em> in Lektion 16, <em>hic</em>/<em>ille</em> und <em>quī, quae, quod</em>
-                   in Lektion 17. Bis die Sätze ersetzt sind, passt dieses Spiel nicht zum Lehrgang.</p>
+                <p>Die Sätze des Possessiv-Modus sind handkuratiert und benutzen den
+                   Pontes-Wortschatz. Im Cursus kommen Possessiv- und reflexive
+                   Personalpronomina erst in Lektion 15, <em>is, ea, id</em> in Lektion 16,
+                   <em>hic</em>/<em>ille</em> und <em>quī, quae, quod</em> in Lektion 17.
+                   Bis die Sätze ersetzt sind, passt dieses Spiel nicht zum Lehrgang.</p>
             </div>
 
             <div class="notice-box">
@@ -199,15 +161,18 @@
         <div id="end-box" style="display: none; text-align: center; padding: 20px 10px; margin: auto;">
             <h2 id="end-title" style="font-size: 2.2rem; color: var(--pompeji); font-family: var(--font-display); margin-bottom: 20px;">FALL GELÖST!</h2>
             <p id="end-msg" style="margin: 20px 0; font-size: 1.2rem; line-height: 1.6;"></p>
+            <button class="start-btn wiederholen" style="display:none; margin-bottom:12px;" id="btn-review">📚 Fehler wiederholen</button>
+            <br>
             <button class="start-btn" style="font-size:1.1rem; padding:12px 30px;" id="btn-restart">Zur Modus-Auswahl</button>
             <br>
-            <a href="index.html" class="start-btn" style="text-decoration: none; display: inline-block; font-size:1rem; background: var(--wand-tief); color: var(--ink); margin-top: 15px;">Zurück zum Menü</a>
+            <a href="index.html" class="start-btn zweitrangig" style="margin-top: 15px;">Zurück zum Menü</a>
         </div>
     </div>
 
     <script>
-        // ACHTUNG: Diese Sätze stammen aus der Pontes-Fassung (Wortschatz Salvē bis Pontes-L6)
-        // und sind für den Cursus noch nicht ersetzt - siehe Hinweiskasten im Startbildschirm.
+        // ACHTUNG: Diese Sätze stammen aus der Pontes-Fassung (Wortschatz Salvē bis
+        // Pontes-L6) und sind für den Cursus noch nicht ersetzt - siehe Hinweiskasten
+        // im Startbildschirm.
         // Jede Form wurde einzeln gegen die Deklinations-/Konjugationsregeln geprüft.
         const cases = [
             {
@@ -302,6 +267,13 @@
         let roundLocked = false;
         let currentMode = null; // 'possessiv' oder 'personal'
 
+        /* Die feste zweite Runde: Was danebenging, kommt am Ende noch einmal -
+           einmal, nicht so lange, bis es sitzt. Sie zaehlt NICHT in den
+           Vokabelkasten (Entscheidung des Fachlehrers); die Achievement-Zaehler
+           laufen weiter. */
+        const wdh = LudiReview.neu();   // Buchfuehrung in review.js
+        let currentCase = null;
+
         // Modus → Achievement-Kategorie (siehe CATEGORY_META in progress.js)
         const MODE_CATEGORY = {
             possessiv:    'Possessivpronomen',
@@ -394,6 +366,7 @@
             document.getElementById('btn-start-demonstrativ').addEventListener('click', promptLessonsAndStartDemonstrativ);
             document.getElementById('btn-start-relativ').addEventListener('click', promptLessonsAndStartRelativ);
             document.getElementById('btn-restart').addEventListener('click', backToModeSelect);
+            document.getElementById('btn-review').addEventListener('click', startReview);
             document.getElementById('btn-next-case').addEventListener('click', nextCase);
             for (let i = 0; i < 4; i++) {
                 document.getElementById('opt' + i).addEventListener('click', function() { selectOption(i); });
@@ -422,6 +395,7 @@
             orderedCases = [...cases].sort(() => Math.random() - 0.5);
             currentIdx = 0;
             correctCount = 0;
+            LudiReview.zuruecksetzen(wdh);
 
             document.getElementById('start-screen').style.display = 'none';
             document.getElementById('end-box').style.display = 'none';
@@ -431,6 +405,21 @@
         }
 
         // Vollständige, hochirreguläre Deklinationstabellen (keine Ableitungsformel möglich).
+        /* Bis hierher hatte Pronomina KEINE Lektionssperre: Wer „bis Lektion 5"
+           wählte und den Demonstrativmodus startete, bekam is/hic/ille in allen
+           fünf Kasus - ein Pronomen aus Lektion 9 bzw. 11, in Kasus, die teils
+           erst ab Lektion 9 drankommen. Dieselbe Lücke wie vorher im Kastell
+           beim Ablativ und bei den Personen.
+           Die Zahlen werden aus vocabulary.js GEZOGEN, nicht hier hingeschrieben:
+           Dort steht is,ea,id auf L9, hic und ille auf L11, quī,quae,quod auf L16. */
+        let maxSelectedLesson = 999;
+
+        function lektionVon(lemma) {
+            if (typeof globalVocabularyPool === 'undefined') return 0;
+            const e = globalVocabularyPool.find(v => v.latin === lemma);
+            return e ? e.lesson : 0;
+        }
+
         const DEMONSTRATIVE_PRONOUNS = {
             hic: {
                 label: 'hic, haec, hoc',
@@ -461,8 +450,13 @@
         const GENDER_LABELS = { m: 'maskulin', f: 'feminin', n: 'neutrum' };
 
         /** Demonstrativpronomen (hic/ille/is): reine KNG-Kongruenz-Übung, wie bei einem Adjektiv. */
+        function verfuegbareDemonstrativa() {
+            return ['hic', 'ille', 'is'].filter(k =>
+                lektionVon(DEMONSTRATIVE_PRONOUNS[k].label) <= maxSelectedLesson);
+        }
+
         function generateDemonstrativRound(nounPool) {
-            const pronounKeys = ['hic', 'ille', 'is'];
+            const pronounKeys = verfuegbareDemonstrativa();
             const pronounKey = pronounKeys[Math.floor(Math.random() * pronounKeys.length)];
             const table = DEMONSTRATIVE_PRONOUNS[pronounKey];
 
@@ -480,19 +474,35 @@
             const nounForm = nounDecl[numKey][caseKey];
             const correct = table[gender][numKey][caseKey];
 
+            /* ZWEI ANTWORTEN, DIE NUR EIN LAENGENSTRICH TRENNT, GIBT ES NICHT
+               (November 2026). "illā" und "illa" sind auf einem Knopf dasselbe
+               Bild - eine davon waere falsch gewertet worden, ohne dass sie zu
+               unterscheiden ist. Gemessen traf das 2 bis 5 % der Runden
+               (latein-tests/probe-quantitaet-spiele.js). `istDoppel` vergleicht
+               deshalb das Schriftbild, nicht die Form; die Laenge bleibt auf dem
+               Knopf stehen, denn hier ist sie Teil der ANTWORT und nicht der
+               verdeckte Hinweis wie in Scrīnium. Begruendung in formen.js. */
+            const istDoppel = (f, liste) =>
+                LudiFormen.gleicheSchreibung(f, correct) ||
+                liste.some(x => LudiFormen.gleicheSchreibung(f, x));
+
             const distractorSet = new Set();
             ['m', 'f', 'n'].filter(g => g !== gender).forEach(g => distractorSet.add(table[g][numKey][caseKey]));
             CASE_KEYS.filter(c => c !== caseKey).sort(() => Math.random() - 0.5).slice(0, 2).forEach(c => distractorSet.add(table[gender][numKey][c]));
             distractorSet.add(table[gender][numKey === 'sg' ? 'pl' : 'sg'][caseKey]);
-            distractorSet.delete(correct);
-            let distractors = [...distractorSet].sort(() => Math.random() - 0.5).slice(0, 3);
-            while (distractors.length < 3) {
+            let distractors = [];
+            [...distractorSet].sort(() => Math.random() - 0.5).forEach(f => {
+                if (distractors.length < 3 && !istDoppel(f, distractors)) distractors.push(f);
+            });
+            let schutz = 0;
+            while (distractors.length < 3 && schutz++ < 60) {
                 const g = ['m', 'f', 'n'][Math.floor(Math.random() * 3)];
                 const n2 = ['sg', 'pl'][Math.floor(Math.random() * 2)];
                 const c = CASE_KEYS[Math.floor(Math.random() * 5)];
                 const f = table[g][n2][c];
-                if (f !== correct && !distractors.includes(f)) distractors.push(f);
+                if (!istDoppel(f, distractors)) distractors.push(f);
             }
+            if (distractors.length < 3) return null;
 
             return {
                 latin: `___ ${nounForm}`,
@@ -559,14 +569,36 @@
 
         function promptLessonsAndStartDemonstrativ() {
             if (typeof globalVocabularyPool === 'undefined') { alert("Fehler: vocabulary.js nicht gefunden!"); return; }
-            LessonFilter.show(globalVocabularyPool, function(filteredPool) {
+            LessonFilter.show(globalVocabularyPool, function(filteredPool, selectedLessonNumbers) {
                 activePool = filteredPool;
+                maxSelectedLesson = selectedLessonNumbers && selectedLessonNumbers.length ? Math.max.apply(null, selectedLessonNumbers) : 999;
                 const nounPool = activePool.filter(v => v.type === 'noun' && !v.latin.includes(' ') && !v.middle.includes('Pl.'));
                 if (nounPool.length < 1) { alert("In den ausgewählten Lektionen gibt es noch zu wenige Substantive. Bitte wähle weitere Lektionen mit aus."); return; }
+                if (!verfuegbareDemonstrativa().length) {
+                    alert("Demonstrativpronomina kommen erst später dran: is, ea, id ab Lektion " + lektionVon('is, ea, id') +
+                          ", hic und ille ab Lektion " + lektionVon('hic, haec, hoc') + ".\n\nBitte wähle die Lektionen entsprechend - oder übe solange die Personalpronomina.");
+                    return;
+                }
                 currentMode = 'demonstrativ';
                 orderedCases = [];
-                for (let i = 0; i < 12; i++) orderedCases.push(generateDemonstrativRound(nounPool));
+                /* Der Rundenbauer gibt `null`, wenn sich keine vier
+                   unterscheidbaren Formen finden lassen (siehe `istDoppel`
+                   dort). Ungeprueft weitergereicht waere das ein Absturz in
+                   showCase - `c.latin` auf null; genau dieser Fehler stand
+                   schon einmal in ViaRomana. Also neu wuerfeln, und lieber
+                   eine Runde kuerzer als eine Runde kaputt. */
+                for (let i = 0; i < 12; i++) {
+                    let runde = null, versuche = 0;
+                    while (!runde && versuche++ < 25) runde = generateDemonstrativRound(nounPool);
+                    if (runde) orderedCases.push(runde);
+                }
+                if (!orderedCases.length) {
+                    alert('Für diese Lektionsauswahl lässt sich keine saubere Runde bauen. '
+                        + 'Bitte wähle weitere Lektionen.');
+                    return;
+                }
                 currentIdx = 0; correctCount = 0;
+                LudiReview.zuruecksetzen(wdh);
                 document.getElementById('start-screen').style.display = 'none';
                 document.getElementById('end-box').style.display = 'none';
                 document.getElementById('combat-box').style.display = 'flex';
@@ -576,14 +608,20 @@
 
         function promptLessonsAndStartRelativ() {
             if (typeof globalVocabularyPool === 'undefined') { alert("Fehler: vocabulary.js nicht gefunden!"); return; }
-            LessonFilter.show(globalVocabularyPool, function(filteredPool) {
+            LessonFilter.show(globalVocabularyPool, function(filteredPool, selectedLessonNumbers) {
                 activePool = filteredPool;
+                maxSelectedLesson = selectedLessonNumbers && selectedLessonNumbers.length ? Math.max.apply(null, selectedLessonNumbers) : 999;
                 const nounPool = activePool.filter(v => v.type === 'noun' && !v.latin.includes(' ') && !v.middle.includes('Pl.'));
                 if (nounPool.length < 1) { alert("In den ausgewählten Lektionen gibt es noch zu wenige Substantive. Bitte wähle weitere Lektionen mit aus."); return; }
+                if (maxSelectedLesson < lektionVon('quī, quae, quod')) {
+                    alert("Relativsätze kommen erst in Lektion " + lektionVon('quī, quae, quod') + " dran.\n\nBitte wähle die Lektionen entsprechend.");
+                    return;
+                }
                 currentMode = 'relativ';
                 orderedCases = [];
                 for (let i = 0; i < 12; i++) orderedCases.push(generateRelativeRound(nounPool));
                 currentIdx = 0; correctCount = 0;
+                LudiReview.zuruecksetzen(wdh);
                 document.getElementById('start-screen').style.display = 'none';
                 document.getElementById('end-box').style.display = 'none';
                 document.getElementById('combat-box').style.display = 'flex';
@@ -595,8 +633,9 @@
             if (typeof globalVocabularyPool === 'undefined') {
                 alert("Fehler: vocabulary.js nicht gefunden!"); return;
             }
-            LessonFilter.show(globalVocabularyPool, function(filteredPool) {
+            LessonFilter.show(globalVocabularyPool, function(filteredPool, selectedLessonNumbers) {
                 activePool = filteredPool;
+                maxSelectedLesson = selectedLessonNumbers && selectedLessonNumbers.length ? Math.max.apply(null, selectedLessonNumbers) : 999;
                 startPersonal();
             });
         }
@@ -619,6 +658,7 @@
             }
             currentIdx = 0;
             correctCount = 0;
+            LudiReview.zuruecksetzen(wdh);
 
             document.getElementById('start-screen').style.display = 'none';
             document.getElementById('end-box').style.display = 'none';
@@ -627,14 +667,19 @@
             showCase();
         }
 
-        function showCase() {
+        function showCase(forced) {
             roundLocked = false;
             document.getElementById('feedback-box').style.display = 'none';
 
-            const c = orderedCases[currentIdx];
+            const c = forced || orderedCases[currentIdx];
+            currentCase = c;
 
-            document.getElementById('case-number').innerText = `FALL ${currentIdx + 1} VON ${orderedCases.length}`;
-            document.getElementById('progress-bar').style.width = (currentIdx / orderedCases.length * 100) + '%';
+            document.getElementById('case-number').innerText = LudiReview.laeuft(wdh)
+                ? `WIEDERHOLUNG ${LudiReview.fortschritt(wdh).nummer} VON ${LudiReview.fortschritt(wdh).gesamt}`
+                : `FALL ${currentIdx + 1} VON ${orderedCases.length}`;
+            document.getElementById('progress-bar').style.width = LudiReview.laeuft(wdh)
+                ? ((LudiReview.fortschritt(wdh).nummer - 1) / LudiReview.fortschritt(wdh).gesamt * 100) + '%'
+                : (currentIdx / orderedCases.length * 100) + '%';
 
             document.getElementById('latin-sentence').innerHTML = c.latin.replace('___', '<span class="blank">___</span>');
             document.getElementById('translation-hint').innerHTML = c.translation.replace(/\b(EIGENEN|EIGENES|DESSEN|DEREN)\b/, '<span class="blank">$1</span>');
@@ -654,7 +699,7 @@
 
             for (let i = 0; i < 4; i++) document.getElementById('opt' + i).disabled = true;
 
-            const c = orderedCases[currentIdx];
+            const c = currentCase;
             const selectedBtn = document.getElementById('opt' + idx);
             const selectedText = selectedBtn.innerText;
             const isCorrect = (selectedText === c.correct);
@@ -665,12 +710,13 @@
             fbBox.style.display = 'flex';
 
             if (isCorrect) {
-                correctCount++;
+                if (LudiReview.laeuft(wdh)) LudiReview.treffer(wdh); else correctCount++;
                 selectedBtn.classList.add('correct');
                 fbTitle.innerText = "🔍 FALL GELÖST!";
                 fbTitle.style.color = "var(--richtig)";
                 fbText.innerHTML = c.explanation;
             } else {
+                LudiReview.merken(wdh, c);
                 selectedBtn.classList.add('wrong');
                 for (let i = 0; i < 4; i++) {
                     if (document.getElementById('opt' + i).innerText === c.correct) {
@@ -682,10 +728,13 @@
                 fbText.innerHTML = c.explanation;
             }
 
-            if (currentMode !== 'possessiv' && c._trackWord) {
+            // Die Wiederholungsrunde zaehlt nicht in den Vokabelkasten.
+            if (!LudiReview.laeuft(wdh) && currentMode !== 'possessiv' && c._trackWord) {
                 LudiProgress.recordVocabAttempt(c._trackWord, isCorrect);
             }
 
+            // Der Zaehler laeuft in der Wiederholung weiter - Absicht, kein Vergessen:
+            // Trophaeen zaehlen Fleiss, der Vokabelkasten steuert die Auswahl.
             // Kategorie ist die Pronomenart. Auch der Possessiv-Modus zählt hier mit -
             // er ist nur beim Vokabel-Tracking ausgenommen, weil er mit handkuratierten
             // Sätzen statt mit einzelnen Lemmata arbeitet.
@@ -694,12 +743,45 @@
         }
 
         function nextCase() {
+            if (LudiReview.laeuft(wdh)) {
+                const naechsteRunde = LudiReview.naechste(wdh);
+                if (naechsteRunde) showCase(naechsteRunde);
+                else endReview();
+                return;
+            }
+
             currentIdx++;
             if (currentIdx >= orderedCases.length) {
                 endGame();
             } else {
                 showCase();
             }
+        }
+
+        /* Feste zweite Runde: EIN Durchgang durch die Fehler, dann Schluss.
+           Nicht so lange, bis alles sitzt - das war die Entscheidung. */
+        function startReview() {
+            const ersteRunde = LudiReview.start(wdh);
+
+            document.getElementById('end-box').style.display = 'none';
+            document.getElementById('combat-box').style.display = 'flex';
+
+            showCase(ersteRunde);
+        }
+
+        function endReview() {
+            document.getElementById('combat-box').style.display = 'none';
+            document.getElementById('feedback-box').style.display = 'none';
+            const bilanz = LudiReview.beenden(wdh);
+
+            document.getElementById('end-box').style.display = 'block';
+            document.getElementById('btn-review').style.display = 'none';
+
+            const title = document.getElementById('end-title');
+            title.innerText = "📚 WIEDERHOLUNG GESCHAFFT!";
+            title.style.color = "var(--pompeji)";
+            document.getElementById('end-msg').innerHTML =
+                `Du hast alle <strong>${bilanz.gesamt}</strong> zuvor falschen Fälle nochmal bearbeitet und dabei <strong>${bilanz.richtig}</strong> davon jetzt richtig gelöst.<br><br>Was diesmal wieder falsch war, bleibt in deinem persönlichen Vokabelkasten auf Rot und kommt beim nächsten Spiel häufiger dran.`;
         }
 
         function endGame() {
@@ -710,6 +792,11 @@
             const title = document.getElementById('end-title');
             const msg = document.getElementById('end-msg');
             endBox.style.display = 'block';
+
+            const reviewBtn = document.getElementById('btn-review');
+            reviewBtn.style.display = LudiReview.anzahl(wdh) ? 'inline-block' : 'none';
+            if (LudiReview.anzahl(wdh)) reviewBtn.innerText =
+                `\u{1F4DA} ${LudiReview.anzahl(wdh)} ${LudiReview.anzahl(wdh) === 1 ? 'falschen Fall' : 'falsche Fälle'} wiederholen`;
 
             const saveIds = { personal: 'personalpronomen', possessiv: 'possessiv', demonstrativ: 'demonstrativpronomen', relativ: 'relativpronomen' };
             LudiProgress.saveGameResult(saveIds[currentMode] || currentMode, correctCount, orderedCases.length);

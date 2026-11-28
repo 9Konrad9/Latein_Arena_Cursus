@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Issa Springt! - Vokabel-Jump'n'Run</title>
+    <script src="fehlerbanner.js"></script>
+    <script src="zoomsperre.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
     <script src="review.js"></script>
+    <script src="bedeutung.js"></script>
     <script src="lessonFilter.js"></script>
     <link rel="stylesheet" href="theme.css">
     <style>
@@ -117,7 +120,6 @@
 <a href="index.html" id="global-menu-btn" onclick="return confirm('Zurück zum Hauptmenü? Der aktuelle Fortschritt in dieser Runde geht verloren.');" title="Zurück zum Hauptmenü">🏠</a>
 
     <h1 class="seiten-titel">🐕 Issa Springt!</h1>
-    <div id="error-banner" style="display:none; background: var(--falsch); color:#fff; padding:8px 14px; font-size:0.85rem; text-align:center; max-width:90%; border-radius:6px; margin-bottom:6px;"></div>
     <div class="seiten-untertitel">Vokabel-Jump'n'Run</div>
 
     <div class="stage-wrapper">
@@ -144,7 +146,7 @@
             <h2>Issa ist ausgebüxt!</h2>
             <p>Hilf Issa, immer höher zu springen! Oben siehst du die aktuelle Vokabel, z. B. <span class="example">canis</span> - lenke Issa auf die Plattform mit der richtigen Bedeutung.</p>
             <p><strong>Steuerung:</strong> Pfeiltasten/A+D am Computer, Tipp-Tasten am iPad. Issa springt automatisch.</p>
-            <p style="color: var(--falsch); font-weight:bold;">Achtung: Eine falsche Plattform lässt Issa durchfallen und kostet ein Herz!</p>
+            <p style="color: var(--falsch); font-weight:bold;">Achtung: Eine falsche Antwort kostet ein Herz — Issa setzt dann auf der richtigen Plattform auf, damit du sie siehst.</p>
             <button class="start-btn" id="btn-start">Los geht's!</button>
         </div>
 
@@ -162,23 +164,10 @@
     </div>
 
     <script>
-        /* Der Banner ist die einzige Spur, die von einem Fehler auf einem fremden
-           Gerät bleibt. Deshalb sammelt er die Meldungen (die erste ist die
-           interessante, danach wiederholt sich meist dieselbe in jedem Frame) und
-           bittet ausdrücklich darum, den Text weiterzugeben - eine Meldung, die
-           niemand notiert, hilft beim Suchen nicht. */
-        window.__fehlerListe = [];
-        window.addEventListener('error', function (e) {
-            const text = (e.message || 'unbekannter Fehler') + ' (Zeile ' + (e.lineno || '?') + ')';
-            if (window.__fehlerListe.indexOf(text) === -1) window.__fehlerListe.push(text);
-            const banner = document.getElementById('error-banner');
-            if (banner) {
-                banner.style.display = 'block';
-                banner.innerText = '⚠️ Fehler: ' + window.__fehlerListe[0] +
-                    (window.__fehlerListe.length > 1 ? '  (und ' + (window.__fehlerListe.length - 1) + ' weitere)' : '') +
-                    ' — bitte diesen Text der Lehrkraft zeigen.';
-            }
-        });
+        /* Der Fehlerbanner steckt seit Oktober 2026 in fehlerbanner.js -
+           er legt sein Element selbst an und faengt auch abgelehnte
+           Promises. Hier stand eine eigene Fassung, in Scrinium eine zweite,
+           und die beiden waren schon auseinandergelaufen. */
 
         /* ============ KONSTANTEN ============ */
         const CW = 400, CH = 650;
@@ -274,7 +263,7 @@
         const ASSET_PATH = 'assets/issajump/';
         const ASSET_FILES = {
             idle: 'issa_idle.png', jump: 'issa_jump.png', falling: 'issa_falling.png', startled: 'issa_startled.png',
-            bg: 'background.png', heartFull: 'heart_full.png', heartEmpty: 'heart_empty.png',
+            bg: 'background.jpg', heartFull: 'heart_full.png', heartEmpty: 'heart_empty.png',
             platformNeutral: 'platform_neutral.png', platformAnswer: 'platform_answer.png'
         };
         const images = {};
@@ -295,24 +284,68 @@
         /* ============ VOKABEL-LOGIK ============ */
         let activePool = [];
 
-        function germanGloss(entry) { return entry.meaning.split(',')[0].trim(); }
+        let maxSelectedLesson = 999;   // hoechste gewaehlte Stufe, aus der Lektionsauswahl
 
+        // Erste Bedeutung - die der gewaehlten Stufe, siehe bedeutung.js.
+        function germanGloss(entry) {
+            return LudiBedeutung.fuer(entry, maxSelectedLesson).split(',')[0].trim();
+        }
+
+        /* Die drei falschen Antworten dürfen nicht AUCH richtig sein.
+
+           Vorher wurde nur verglichen, ob der Text gleich ist. Damit stand
+           neben „canere - ertönen" die Antwort „singen" (aus cantāre) als
+           FALSCH zur Wahl, obwohl canere genau das heisst. Wer es wusste,
+           antwortete richtig und bekam „falsch" - gemeldet aus dem
+           Unterricht, Oktober 2026.
+
+           Gemessen traf es nur 0,2 bis 0,4 % der Runden. Das täuscht: Der
+           Vokabelkasten schiebt ein zu Unrecht als falsch gewertetes Wort
+           auf Rot, und rote Wörter kommen häufiger dran. Für das einzelne
+           Wort wird daraus eine Schleife, die sich selbst am Laufen hält.
+           17 % der Wörter bis L12 haben im eigenen Topf so einen
+           Doppelgänger (clāmāre, vidēre, agere, manēre, quaerere ...).
+
+           Gibt der Topf keine drei sauberen Distraktoren her, kommt null
+           zurück und der Aufrufer nimmt ein anderes Wort. Aufgefüllt wird
+           NICHT - eine Frage, die sich nicht sauber stellen lässt, wird
+           nicht gestellt. */
         function buildAnswerSet(target) {
             const correct = germanGloss(target);
-            const others = activePool.filter(v => v.latin !== target.latin);
-            const shuffled = [...others].sort(() => Math.random() - 0.5);
-            const distractorSet = new Set();
-            for (const item of shuffled) {
-                const gloss = germanGloss(item);
-                if (gloss !== correct) distractorSet.add(gloss);
-                if (distractorSet.size === 3) break;
-            }
-            const options = [correct, ...Array.from(distractorSet)].sort(() => Math.random() - 0.5);
+            const falsche = LudiBedeutung.waehleDistraktoren(
+                target, activePool, 3, germanGloss);
+            if (falsche.length < 3) return null;
+            const options = [correct, ...falsche].sort(() => Math.random() - 0.5);
             return { correct, options };
         }
 
         /* ============ SPIELZUSTAND ============ */
-        let issa, platforms, score, lives, invulnFrames, keys, running, correctCount, wrongCount, touchDir, currentHudLatin, startledFrames;
+        /* ACHTUNG, hier steckte ein Fehler, den eine Schuelerin gemeldet hat:
+
+             TypeError: undefined is not an object (evaluating 'keys[e.key] = true')
+
+           `keys` und `touchDir` werden von EREIGNISSEN angefasst, und die
+           Ereignisse haengen seit dem Laden der Seite dran - `resetGame()`
+           dagegen laeuft erst, wenn die Runde beginnt. Zwischen Laden und
+           Start waren beide `undefined`, und jeder Tastendruck auf dem
+           Startbildschirm oder in der Lektionsauswahl warf. Also genau dort,
+           wo jede Stunde anfaengt und wo jemand ungeduldig auf die Pfeiltaste
+           drueckt.
+
+           DIE REGEL DARAUS: Was ein Ereignis anfassen kann, bekommt seinen
+           Wert bei der DEKLARATION - nicht erst beim Spielstart. Alles andere
+           darf in resetGame() warten.
+           `test-vorm-start.js` drueckt jetzt Tasten, bevor irgendetwas
+           begonnen hat, und zwar in jedem Spiel. */
+        let keys = {};          // gedrueckte Tasten - haengt am keydown/keyup der Seite
+        let touchDir = 0;       // -1, 0, 1 - haengt an den Steuerpfeilen
+        let issa, platforms, score, lives, invulnFrames, running, correctCount, wrongCount, currentHudLatin, startledFrames;
+
+        /* Freigeschaltete Trophaeen werden GESAMMELT und erst am Rundenende
+           gezeigt, nicht als Einblendung waehrend des Laufs. In einem Spiel,
+           das von Reaktion lebt, kostet ein Popup mitten im Sprung genau das
+           Herz, das es feiern wollte. */
+        let neueTrophaeen = [];
         let items = [];             // Schilde und Katapulte, die auf Plattformen liegen
         let schildFrames = 0;       // wie lange das Scutum noch haelt
 
@@ -327,12 +360,15 @@
              Der Sturz nach unten faengt Issa weiterhin auf, nur ohne Abzug.
            - Der Lauf endet, wenn die Liste durch ist, nicht wenn Issa faellt. */
         const wdh = LudiReview.neu();   // Buchfuehrung in review.js
-        /* Issa hat ZWEI Zeiger, deshalb reichen die des Moduls hier nicht:
-           Die Plattformen fuer die naechsten Woerter wachsen schon nach, waehrend
-           Issa noch bei den unteren steht. reviewSpawnIdx sagt, wie weit der Bau
-           ist, reviewAnswered, wie weit das Spiel ist. */
+        /* Issa braucht einen eigenen Zeiger, weil die Plattformen fuer die
+           naechsten Woerter schon nachwachsen, waehrend sie noch bei den unteren
+           steht: reviewSpawnIdx sagt, wie weit der BAU ist.
+
+           Einen zweiten Zaehler fuer die Antworten gab es auch einmal. Er ist
+           weg, und das war der Fehler: Zwei Zahlen, die zusammenpassen muessen,
+           passen irgendwann nicht mehr zusammen. Was aussteht, steht jetzt in
+           den Plattformen selbst - siehe wiederholungFertig(). */
         let reviewSpawnIdx = 0;
-        let reviewAnswered = 0;
 
         /* Jede Antwort-Reihe bekommt eine Nummer. Daran erkennt die Anzeige, welche
            Reihe schon beantwortet ist - sie soll das Wort der nächsten OFFENEN
@@ -349,7 +385,9 @@
             schildFrames = 0;
             score = 0;
             lives = START_LIVES;
+            neueTrophaeen = [];
             invulnFrames = 0;
+            // Zuruecksetzen, nicht erstmalig anlegen - siehe die Deklaration oben.
             keys = {};
             touchDir = 0;
             running = true;
@@ -395,7 +433,16 @@
                     platforms.push({ x: px, y: y, w: NEUTRAL_W, type: 'neutral' });
                     return y - gap;
                 }
-                const { correct, options } = buildAnswerSet(target);
+                /* Gibt der Topf für dieses Wort keine sauberen Antworten her,
+                   wächst hier neutraler Boden statt einer unfairen Frage. Die
+                   nächste Reihe nimmt dann ein anderes Wort. */
+                const satz = buildAnswerSet(target);
+                if (!satz) {
+                    const px2 = 20 + Math.random() * (CW - NEUTRAL_W - 40);
+                    platforms.push({ x: px2, y: y, w: NEUTRAL_W, type: 'neutral' });
+                    return y - gap;
+                }
+                const correct = satz.correct, options = satz.options;
                 const slotW = CW / 4;
                 const reihe = ++reiheZaehler;
                 for (let i = 0; i < 4; i++) {
@@ -410,13 +457,21 @@
                 const px = 20 + Math.random() * (CW - NEUTRAL_W - 40);
                 const plattform = { x: px, y: y, w: NEUTRAL_W, type: 'neutral' };
                 platforms.push(plattform);
-                // cycle % 3 === 2 ist das Antwort-Feld. Die Reihe mit Rest 0 liegt
-                // also zwei darunter - genau die Wurfweite des Katapults.
-                // cycle % 3 === 2 ist das Antwort-Feld. Von der Reihe mit Rest 0
-                // aus traegt der Wurf ueber drei Reihen - also ueber das
-                // Antwort-Feld hinweg auf die naechste neutrale Reihe.
-                if (cycle % 3 === 0 && Math.random() < CHANCE_KATAPULT) setzeItem('katapult', plattform);
-                else if (cycle % 3 === 1 && Math.random() < CHANCE_SCHILD) setzeItem('scutum', plattform);
+                /* cycle % 3 === 2 ist das Antwort-Feld. Von der Reihe mit Rest 0
+                   aus traegt der Wurf ueber drei Reihen - also ueber das
+                   Antwort-Feld hinweg auf die naechste neutrale Reihe.
+
+                   In der WIEDERHOLUNG gibt es beide Gegenstaende nicht, aus
+                   demselben Grund wie die ruhenden Herzen: Das Spiel ist
+                   entschieden, wiederholt wird nur noch. Der Katapult ueber-
+                   springt eine Frage - genau die, die man nochmal sehen sollte.
+                   Und das Scutum schuetzt vor Herzverlust, den es dort ohnehin
+                   nicht gibt. Aus dem Unterricht gemeldet: Mit dem Katapult
+                   blieb die Runde haengen (siehe wiederholungFertig()). */
+                if (!LudiReview.laeuft(wdh)) {
+                    if (cycle % 3 === 0 && Math.random() < CHANCE_KATAPULT) setzeItem('katapult', plattform);
+                    else if (cycle % 3 === 1 && Math.random() < CHANCE_SCHILD) setzeItem('scutum', plattform);
+                }
             }
             return y - gap;
         }
@@ -600,6 +655,10 @@
                 if (q.type === 'answer' && q.y > p.y + 10) beantworteteReihen.add(q.reiheId);
             });
 
+            // Hier, nicht erst beim naechsten Antworten: Wenn dieses Aufsetzen
+            // die LETZTE offene Reihe gestrichen hat, kommt kein Antworten mehr.
+            if (LudiReview.laeuft(wdh) && wiederholungFertig()) { endReview(); return; }
+
             if (p.type === 'neutral') { issa.vy = BOUNCE_VELOCITY; return; }
             if (invulnFrames > 0) { issa.vy = BOUNCE_VELOCITY; return; }
             /* Eine Reihe wird genau einmal beantwortet. Ohne diese Sperre zaehlte
@@ -612,12 +671,13 @@
             // damit man sieht, worauf man gesprungen ist.
             beantworteteReihen.add(p.reiheId);
             hudHalten = HUD_HALTEN_FRAMES;
+            wortartZaehlen(p.targetEntry, p.isCorrect);
             if (p.isCorrect) {
                 issa.vy = BOUNCE_VELOCITY;
                 correctCount++;
                 if (LudiReview.laeuft(wdh)) LudiReview.treffer(wdh);
                 // Die Wiederholungsrunde zaehlt nicht in den Vokabelkasten.
-                if (!LudiReview.laeuft(wdh)) LudiProgress.recordVocabAttempt(p.targetLatin, true);
+                if (!LudiReview.laeuft(wdh)) merkeTrophaeen(LudiProgress.recordVocabAttempt(p.targetLatin, true));
                 flashFeedback(true);
             } else {
                 if (!LudiReview.laeuft(wdh)) {
@@ -646,8 +706,7 @@
             }
 
             if (LudiReview.laeuft(wdh)) {
-                reviewAnswered++;
-                if (reviewAnswered >= LudiReview.offen(wdh)) endReview();
+                if (wiederholungFertig()) endReview();
             }
         }
 
@@ -657,6 +716,43 @@
            durchgespielt werden) und ein getragenes Scutum. Der Schild schuetzt
            aber nur das Spiel: Was falsch war, ist oben schon als falsch in den
            Vokabelkasten gegangen. Sonst liesse sich Fortschritt einsammeln. */
+        const WORTART = { noun: 'Substantiv', verb: 'Verb', adjective: 'Adjektiv' };
+
+        /* Der Zaehler laeuft in der Wiederholung WEITER - Absicht, kein
+           Vergessen: Trophaeen zaehlen Fleiss, der Vokabelkasten steuert die
+           Auswahl. Wer seine Fehler nochmal durchgeht, hat den Fleiss
+           aufgebracht. (Dieselbe Entscheidung wie in den fuenf anderen
+           Spielen mit Kategorie-Zaehlern.) */
+        function wortartZaehlen(eintrag, richtig) {
+            const kategorie = eintrag && WORTART[eintrag.type];
+            if (kategorie) merkeTrophaeen(LudiProgress.recordCategoryAttempt(kategorie, richtig));
+        }
+
+        function merkeTrophaeen(was) {
+            if (!was) return;
+            (Array.isArray(was) ? was : [was]).forEach(u => { if (u) neueTrophaeen.push(u); });
+        }
+
+        /* Wann ist die Wiederholung vorbei?
+
+           Nicht mehr nach einer festen Zahl von Antworten, sondern dann, wenn
+           nichts mehr aussteht: kein Wort mehr in der Warteschlange UND keine
+           offene Antwort-Reihe mehr auf dem Schirm.
+
+           Vorher wurde bis LudiReview.offen(wdh) gezaehlt. Wer eine Antwort-
+           Reihe UEBERSPRANG, erreichte die Zahl nie: Die ueberflogene Reihe
+           gilt als durch (handlePlatformLanding streicht alles darunter), aber
+           gezaehlt wurde sie nicht. War die Warteschlange dann abgebaut, wuchs
+           nur noch neutraler Boden nach - Springen ohne Vokabeln, ohne Ende.
+           Genau so gemeldet: "irgendwann waren keine Vokabeln mehr, nur noch
+           Springen". Der Katapult war der Weg dorthin; er ist jetzt aus der
+           Wiederholung heraus. Diese Bedingung ist das Netz darunter - sie
+           haelt, egal WIE eine Reihe verlorengeht. */
+        function wiederholungFertig() {
+            if (reviewSpawnIdx < LudiReview.liste(wdh).length) return false;
+            return !platforms.some(q => q.type === 'answer' && !beantworteteReihen.has(q.reiheId));
+        }
+
         function herzVerlieren() {
             if (LudiReview.laeuft(wdh)) return true;
             if (schildFrames > 0) return true;
@@ -857,7 +953,11 @@
             if (typeof globalVocabularyPool === 'undefined') { alert("Fehler: vocabulary.js wurde nicht gefunden! Bitte prüfen, ob die Datei im selben Ordner liegt."); return; }
             if (typeof LessonFilter === 'undefined') { alert("Fehler: lessonFilter.js wurde nicht gefunden! Bitte prüfen, ob die Datei im selben Ordner liegt."); return; }
             if (typeof LudiProgress === 'undefined') { alert("Fehler: progress.js wurde nicht gefunden! Bitte prüfen, ob die Datei im selben Ordner liegt."); return; }
-            LessonFilter.show(globalVocabularyPool, function(filteredPool) {
+            LessonFilter.show(globalVocabularyPool, function(filteredPool, selectedLessonNumbers) {
+                // Die hoechste gewaehlte Stufe entscheidet mit, was ein Wort bedeutet:
+                // contendere heisst ab Caesar "eilen", im Lehrgang "behaupten".
+                maxSelectedLesson = selectedLessonNumbers && selectedLessonNumbers.length
+                                  ? Math.max.apply(null, selectedLessonNumbers) : 999;
                 activePool = filteredPool.filter(v => (v.type === 'noun' || v.type === 'verb') && !v.latin.includes(' '));
                 if (activePool.length < 8) {
                     alert("Für diese Lektionsauswahl gibt es noch zu wenig Wortschatz. Bitte mehr Lektionen wählen.");
@@ -880,6 +980,20 @@
             gameLoop();
         }
 
+        /* Was in diesem Lauf freigeschaltet wurde, am Stueck. Doppelte
+           Eintraege sind moeglich, wenn dieselbe Trophaee in einem Lauf zwei
+           Stufen steigt - dann ist die hoehere gemeint, und die steht hinten. */
+        function trophaeenText() {
+            if (!neueTrophaeen.length) return '';
+            const nachId = {};
+            neueTrophaeen.forEach(u => { nachId[u.id] = u; });
+            const zeilen = Object.values(nachId).map(u =>
+                `${u.icon} <strong>${u.title}</strong> in ${u.tierName}`);
+            // --gold steht auf dem hellen Putz der Schicht bei 2,51 - gemessen, zu wenig.
+            // --pompeji liegt dort bei 6,40, dieselbe Farbe wie die Ueberschrift darueber.
+            return `<br><br><span style="color:var(--pompeji);">Neu freigeschaltet:</span><br>` + zeilen.join('<br>');
+        }
+
         function endGame() {
             running = false;
             if (animFrameId) cancelAnimationFrame(animFrameId);
@@ -888,8 +1002,26 @@
 
             LudiProgress.saveGameResult('issajump', correctCount, correctCount + wrongCount);
 
+            /* Die Hoehe wird nur aus einem ECHTEN Lauf uebernommen. In der
+               Wiederholung kosten Fehler kein Herz (herzVerlieren gibt dort
+               sofort zurueck) - Issa koennte also beliebig weit steigen, und
+               der Rekord waere nichts mehr wert. Heute ist der Zweig ohnehin
+               unerreichbar, weil endGame() nur ueber die Herzen laeuft; die
+               Sperre steht da, damit das so bleibt. */
+            let rekord = null;
+            if (!LudiReview.laeuft(wdh)) {
+                rekord = LudiProgress.recordBest('issajump', 'hoehe', score);
+                merkeTrophaeen(rekord.unlock);
+            }
+
+            const beste = LudiProgress.getBest('issajump', 'hoehe');
             document.getElementById('end-stats').innerHTML =
-                `Erreichte Höhe: <strong>${score} m</strong><br>Vokabeln richtig: <strong>${correctCount} von ${correctCount + wrongCount}</strong>`;
+                `Erreichte Höhe: <strong>${score} m</strong>` +
+                (rekord && rekord.neu
+                    ? ` <span style="color:var(--richtig);">— so hoch war Issa noch nie!</span>`
+                    : beste ? ` <span style="color:var(--ink-soft);">(beste: ${beste} m)</span>` : '') +
+                `<br>Vokabeln richtig: <strong>${correctCount} von ${correctCount + wrongCount}</strong>` +
+                trophaeenText();
 
             const reviewBtn = document.getElementById('btn-review');
             reviewBtn.style.display = LudiReview.anzahl(wdh) ? 'inline-block' : 'none';
@@ -903,7 +1035,6 @@
         function startReview() {
             LudiReview.start(wdh);
             reviewSpawnIdx = 0;
-            reviewAnswered = 0;
 
             document.getElementById('end-overlay').style.display = 'none';
             document.getElementById('hud').style.display = 'flex';

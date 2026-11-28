@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Prīncipia! - Die Münzprägerei</title>
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
+    <script src="review.js"></script>
     <script src="achievementToast.js"></script>
     <script src="lessonFilter.js"></script>
     <script src="verbEngine.js"></script>
@@ -25,34 +27,10 @@
             padding: 15px;
         }
 
-        h1 {
-            color: var(--pompeji);
-            font-family: var(--font-display);
-            text-transform: uppercase;
-            font-size: 1.8rem;
-            margin-bottom: 5px;
-            text-align: center;
-            letter-spacing: 2px;
-            text-shadow: 2px 2px 4px rgba(80, 60, 30, 0.22);
-        }
-
-        .subtitle { font-family: var(--font-display); font-style: italic; color: var(--ink-soft); margin-bottom: 15px; text-align: center; }
-
         .game-container {
-            width: 100%;
             max-width: 650px;
-            background: var(--putz);
-            border: 4px solid var(--bronze);
-            border-radius: 12px;
-            padding: 25px;
-            box-shadow: 0 8px 25px rgba(80, 60, 30, 0.22);
-            position: relative;
-            min-height: 480px;
-            display: flex;
-            flex-direction: column;
         }
 
-        .start-screen { text-align: center; padding: 10px; }
 
         .notice-box { margin: 20px 0; }
 
@@ -111,9 +89,9 @@
 
         .round-number { text-align: center; font-size: 0.9rem; color: var(--ink-soft); margin-bottom: 10px; letter-spacing: 1px; }
 
-        .options-grid {
-            display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; flex-grow: 1;
-        }
+        /* Groesser als sonst: Die Antwortmuenzen sind Kreise, zwischen
+           denen zwoelf Pixel eng wirken. */
+        .options-grid { gap: 14px; }
 
         /* --- Die vier Antwortmünzen ---
            Ein Schrötling: Schmuck nur im Perlkreis am Rand, das Feld in der Mitte
@@ -146,14 +124,6 @@
         .coin-btn:not(:disabled):hover { filter: drop-shadow(0 3px 5px rgba(80, 60, 30, 0.28)) brightness(1.06); }
         .coin-btn:not(:disabled):active { filter: drop-shadow(0 1px 2px rgba(80, 60, 30, 0.28)) brightness(0.94); transform: translateY(2px); }
 
-        .feedback-overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(244, 236, 219, 0.96); border-radius: 12px;
-            display: none; flex-direction: column; align-items: center; justify-content: center;
-            padding: 25px; text-align: center; z-index: 10;
-        }
-        .feedback-title { font-family: var(--font-display); font-size: 1.8rem; margin-bottom: 15px; }
-        .feedback-explanation { font-size: 1.1rem; line-height: 1.55; margin-bottom: 25px; max-width: 500px; }
 
 
         .correct { border-color: var(--richtig) !important; box-shadow: 0 0 0 3px var(--richtig) !important; }
@@ -181,8 +151,8 @@
     <div class="saeule-rechts" aria-hidden="true"></div>
 
     <img class="emblem" src="assets/ui/wachstafel.png" alt="" aria-hidden="true">
-    <h1>Prīncipia!</h1>
-    <div class="subtitle">Die Münzprägerei</div>
+    <h1 class="seiten-titel">Prīncipia!</h1>
+    <div class="seiten-untertitel">Die Münzprägerei</div>
 
     <div class="trenner" style="max-width: 650px;" aria-hidden="true"></div>
 
@@ -233,11 +203,11 @@
             <p id="end-msg" style="margin: 10px 0; font-size: 1.1rem; line-height: 1.6;"></p>
             <div class="end-treasury-grid" id="end-treasury-grid"></div>
             <p id="box-summary" style="margin: 5px 0 20px; font-size: 1rem; color: var(--ink-soft);"></p>
-            <button class="start-btn" style="font-size:1.1rem; padding:10px 25px; background: var(--falsch); color:#fff; display:none; margin-bottom: 12px;" id="btn-review">📚 Fehler wiederholen</button>
+            <button class="start-btn wiederholen" style="display:none; margin-bottom:12px;" id="btn-review">📚 Fehler wiederholen</button>
             <br>
             <button class="start-btn" style="font-size:1.1rem; padding:12px 30px;" id="btn-restart">Neue Prägerunde</button>
             <br>
-            <a href="index.html" class="start-btn" style="text-decoration: none; display: inline-block; font-size:1rem; background: var(--wand-tief); color: var(--ink); margin-top: 15px;">Zurück zum Menü</a>
+            <a href="index.html" class="start-btn zweitrangig" style="margin-top: 15px;">Zurück zum Menü</a>
         </div>
     </div>
 
@@ -253,11 +223,7 @@
         let maxSelectedLesson = 0;
 
         let sessionCoins = []; // { word, colorIdx } - für die Schatzkammer-Anzeige dieser Runde
-        let missedItems = [];  // für die Wiederholungsrunde
-        let isReviewMode = false;
-        let reviewQueue = [];
-        let reviewIdx = 0;
-        let reviewCorrectCount = 0;
+        const wdh = LudiReview.neu();   // Buchfuehrung in review.js
 
         function fullPoolNounsAndVerbs() {
             return globalVocabularyPool.filter(v =>
@@ -352,8 +318,37 @@
         }
 
         // Nomen: Genitiv-Endung je Deklinationsklasse
-        const nounGenEndings = { "o-Deklination": "ī", "a-Deklination": "ae", "konsonantische Deklination": "is" };
+        /* Die Genitivendungen je Deklinationsklasse. Die Tabelle kannte lange nur
+           drei Klassen - für die 15 Wörter der u- und die 7 der e-Deklination
+           lieferte sie `undefined`, und die Zeile darunter stürzte mit
+           "Cannot read properties of undefined" ab. Das traf rund 7 % aller
+           Nomen und damit jede dritte kurze Runde.
+           Die e-Deklination hat zwei Varianten (reī, aber diēī), deshalb je
+           Klasse eine Liste: Genommen wird die, auf die der Genitiv wirklich
+           endet. */
+        const nounGenEndings = {
+            "o-Deklination": ["ī"],
+            "a-Deklination": ["ae"],
+            "konsonantische Deklination": ["is"],
+            "u-Deklination": ["ūs"],
+            "e-Deklination": ["ēī", "eī"]
+        };
+        // Längste zuerst, damit "ēī" vor "ī" greift.
+        const alleGenEndungen = ["ēī", "eī", "ūs", "ae", "is", "ī"];
         const allGenders = ["m", "f", "n"];
+
+        /* Welche Endung trägt dieser Genitiv wirklich? Erst in der eigenen Klasse
+           suchen, dann in allen. Mehrteilige Lemmata ("reī pūblicae") folgen
+           keinem Schema - dort bleibt der Notnagel, die letzten zwei Zeichen zu
+           nehmen. Das ergibt einen etwas schiefen Stamm, aber Distraktoren müssen
+           nur falsch und plausibel sein; die richtige Antwort kommt unverändert
+           aus dem Wörterbuchfeld. Abstürzen darf hier jedenfalls nichts. */
+        function genitivEndung(gramClass, genitive) {
+            const eigene = nounGenEndings[gramClass] || [];
+            for (const e of eigene) if (genitive.endsWith(e)) return e;
+            for (const e of alleGenEndungen) if (genitive.endsWith(e)) return e;
+            return genitive.slice(-2) || genitive;
+        }
 
         function parseNounMiddle(middleStr) {
             const m = middleStr.match(/^(.*?)\s*(m|f|n)\.\s*$/);
@@ -363,12 +358,15 @@
         // Nomen-Distraktoren: dieselbe Wurzel wie die richtige Antwort, aber mit falscher
         // Endung (aus einer ANDEREN Deklinationsklasse) oder falschem Genus - nie ein anderes Wort.
         function buildNounDistractors(target) {
-            const { gender: correctGender } = parseNounMiddle(target.middle);
-            const correctEnding = nounGenEndings[target.gram_class];
-            const genitive = parseNounMiddle(target.middle).genitive;
+            const { gender: correctGender, genitive } = parseNounMiddle(target.middle);
+            const correctEnding = genitivEndung(target.gram_class, genitive);
             const stem = genitive.slice(0, genitive.length - correctEnding.length);
 
-            const wrongEndings = Object.values(nounGenEndings).filter(e => e !== correctEnding);
+            // Aus allen Klassen schöpfen, nicht nur aus dreien - und gemischt,
+            // damit nicht immer dieselben beiden falschen Endungen erscheinen.
+            const wrongEndings = alleGenEndungen
+                .filter(e => e !== correctEnding)
+                .sort(() => Math.random() - 0.5);
             const wrongGenders = allGenders.filter(g => g !== correctGender).sort(() => Math.random() - 0.5);
 
             return [
@@ -449,8 +447,7 @@
             currentRoundIdx = 0;
             correctCount = 0;
             sessionCoins = [];
-            missedItems = [];
-            isReviewMode = false;
+            LudiReview.zuruecksetzen(wdh);
 
             document.getElementById('start-screen').style.display = 'none';
             document.getElementById('end-box').style.display = 'none';
@@ -469,8 +466,8 @@
             document.getElementById('type-badge').innerText = isNoun ? 'NOMEN' : 'VERB';
             document.getElementById('stamp-word').innerText = currentTarget.latin;
 
-            document.getElementById('round-number').innerText = isReviewMode
-                ? `WIEDERHOLUNG ${reviewIdx + 1} VON ${reviewQueue.length}`
+            document.getElementById('round-number').innerText = LudiReview.laeuft(wdh)
+                ? `WIEDERHOLUNG ${LudiReview.fortschritt(wdh).nummer} VON ${LudiReview.fortschritt(wdh).gesamt}`
                 : `MÜNZE ${currentRoundIdx + 1} VON ${totalRounds}`;
 
             renderTreasuryRow();
@@ -512,27 +509,30 @@
             const fbText = document.getElementById('fb-text');
             fbBox.style.display = 'flex';
 
-            LudiProgress.recordVocabAttempt(currentTarget.latin, isCorrect);
+            // Die Wiederholungsrunde zaehlt nicht in den Vokabelkasten.
+            if (!LudiReview.laeuft(wdh)) LudiProgress.recordVocabAttempt(currentTarget.latin, isCorrect);
 
             // Das Spiel übt Grundformen - bei Nomen Genitiv + Geschlecht, bei Verben die
             // Stammformen. Beides zählt auf denselben Zähler, weil es dieselbe Fähigkeit ist.
             // Bewusst NICHT auf die Wortart-Zähler: die zählen in Circus Maximus die
             // Bedeutung, und Formenwissen gehört nicht in denselben Topf.
+            // Der Zaehler laeuft in der Wiederholung weiter - Absicht, kein Vergessen:
+            // Trophaeen zaehlen Fleiss, der Vokabelkasten steuert die Auswahl.
             const unlock = LudiProgress.recordCategoryAttempt('Grundformen', isCorrect);
             if (unlock) AchievementToast.show(unlock);
 
             const colorIdx = LudiProgress.getBoxColor(currentTarget.latin);
 
             if (isCorrect) {
-                if (isReviewMode) reviewCorrectCount++;
+                if (LudiReview.laeuft(wdh)) LudiReview.treffer(wdh);
                 else { correctCount++; sessionCoins.push({ word: currentTarget.latin, colorIdx }); }
                 selectedBtn.classList.add('correct');
                 fbTitle.innerText = "🪙 MÜNZE GEPRÄGT!";
                 fbTitle.style.color = "#4CAF50";
                 fbText.innerHTML = `<strong>${currentTarget.latin}</strong> (${currentTarget.meaning}) → <strong>${currentCorrectAnswer}</strong> ist richtig geprägt!`;
             } else {
-                if (!isReviewMode) {
-                    missedItems.push(currentTarget);
+                if (!LudiReview.laeuft(wdh)) {
+                    LudiReview.merken(wdh, currentTarget);
                     sessionCoins.push({ word: currentTarget.latin, colorIdx, broken: true });
                 }
                 selectedBtn.classList.add('wrong');
@@ -550,10 +550,10 @@
         }
 
         function nextRound() {
-            if (isReviewMode) {
-                reviewIdx++;
-                if (reviewIdx < reviewQueue.length) {
-                    showRound(reviewQueue[reviewIdx]);
+            if (LudiReview.laeuft(wdh)) {
+                const naechsteRunde = LudiReview.naechste(wdh);
+                if (naechsteRunde) {
+                    showRound(naechsteRunde);
                 } else {
                     endReview();
                 }
@@ -615,9 +615,9 @@
                 `Dein Vokabelkasten (${mintPool.length} Wörter in dieser Auswahl): 🔴 ${summary.red}  🟡 ${summary.yellow}  🟢 ${summary.green}`;
 
             const reviewBtn = document.getElementById('btn-review');
-            if (missedItems.length > 0) {
+            if (LudiReview.anzahl(wdh) > 0) {
                 reviewBtn.style.display = 'inline-block';
-                reviewBtn.innerText = `📚 ${missedItems.length} Fehlprägung(en) wiederholen`;
+                reviewBtn.innerText = `📚 ${LudiReview.anzahl(wdh)} Fehlprägung(en) wiederholen`;
             } else {
                 reviewBtn.style.display = 'none';
             }
@@ -626,21 +626,18 @@
         }
 
         function startReview() {
-            reviewQueue = [...missedItems].sort(() => Math.random() - 0.5);
-            reviewIdx = 0;
-            reviewCorrectCount = 0;
-            isReviewMode = true;
+            const ersteRunde = LudiReview.start(wdh);
 
             document.getElementById('end-box').style.display = 'none';
             document.getElementById('combat-box').style.display = 'flex';
 
-            showRound(reviewQueue[reviewIdx]);
+            showRound(ersteRunde);
         }
 
         function endReview() {
             document.getElementById('combat-box').style.display = 'none';
             document.getElementById('feedback-box').style.display = 'none';
-            isReviewMode = false;
+            const bilanz = LudiReview.beenden(wdh);
 
             const endBox = document.getElementById('end-box');
             const title = document.getElementById('end-title');
@@ -652,7 +649,7 @@
 
             title.innerText = "📚 WIEDERHOLUNG GESCHAFFT!";
             title.style.color = "var(--pompeji)";
-            msg.innerHTML = `Du hast alle <strong>${reviewQueue.length}</strong> Fehlprägungen nochmal versucht und dabei <strong>${reviewCorrectCount}</strong> davon jetzt richtig geprägt.`;
+            msg.innerHTML = `Du hast alle <strong>${bilanz.gesamt}</strong> Fehlprägungen nochmal versucht und dabei <strong>${bilanz.richtig}</strong> davon jetzt richtig geprägt.`;
 
             updateOverallTreasuryDisplay();
         }

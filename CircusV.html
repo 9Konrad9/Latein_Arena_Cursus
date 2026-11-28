@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Circus Maximus - Das adaptive Wagenrennen</title>
     <!-- Einbindung der zentralen Vokabeldatenbank -->
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
+    <script src="review.js"></script>
+    <script src="bedeutung.js"></script>
     <script src="achievementToast.js"></script>
     <script src="lessonFilter.js"></script>
     <link rel="stylesheet" href="theme.css">
@@ -23,16 +26,6 @@
             padding: 15px;
         }
 
-        h1 {
-            color: var(--pompeji);
-            font-family: var(--font-display);
-            text-transform: uppercase;
-            font-size: 1.8rem;
-            margin-bottom: 5px;
-            text-align: center;
-            letter-spacing: 2px;
-        }
-
         .untertitel {
             font-family: var(--font-display);
             font-style: italic;
@@ -42,14 +35,7 @@
         }
 
         .game-container {
-            width: 100%;
-            max-width: 980px;
-            background: var(--putz);
-            border: 4px solid var(--bronze);
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: var(--schatten-tief);
-            position: relative;
+            max-width: 980px;    /* die Arena braucht Breite */
         }
 
         .dashboard {
@@ -124,30 +110,6 @@
             color: var(--ink); font-weight: bold;
         }
 
-        .options-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
-        }
-
-        /* Bewusst schlichte Knöpfe statt Bronzetafeln: Vier Bildtafeln
-           nebeneinander würden erschlagen, und die Antwort muss klar lesbar
-           bleiben - Tinte auf hellem Putz kommt auf 12,2. */
-        .race-btn {
-            background: var(--putz-hell);
-            border: 2px solid var(--bronze);
-            color: var(--ink);
-            padding: 18px 10px;
-            font-size: 1.1rem;
-            font-weight: bold;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.1s, border-color 0.1s;
-            text-align: center;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .race-btn:not(:disabled):hover { background: #fff; border-color: var(--pompeji); }
         .race-btn:disabled { opacity: 0.55; cursor: default; }
 
         /* ---- Kartenmodus ----
@@ -184,8 +146,6 @@
             text-transform: uppercase; letter-spacing: 1px; margin-top: 6px;
         }
 
-        .correct { background: var(--richtig) !important; border-color: #1d4a26 !important; color: #fff !important; }
-        .wrong { background: var(--falsch) !important; border-color: #7d2020 !important; color: #fff !important; }
 
         .end-overlay {
             position: absolute;
@@ -203,21 +163,8 @@
         }
         .end-overlay h2 { color: var(--pompeji); }
 
-        .nav-btn {
-            background-color: var(--pompeji); color: var(--marmor);
-            font-family: var(--font-display); font-weight: bold; padding: 14px 40px;
-            border: 2px solid #6d1f1f; border-radius: 25px; font-size: 1.2rem; cursor: pointer;
-            text-transform: uppercase; text-decoration: none; margin-top: 15px; display: inline-block;
-            box-shadow: var(--schatten);
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .nav-btn:not(.zweitrangig):hover { filter: brightness(1.14); }
-        .nav-btn.zweitrangig {
-            background: var(--wand); color: var(--ink); border-color: var(--bronze);
-            font-size: 0.9rem; padding: 8px 20px; box-shadow: none;
-        }
-        .nav-btn.zweitrangig:hover { background: var(--wand-tief); }
+        /* Aussehen steht in theme.css - hier nur der Abstand zum Text darüber. */
+        .nav-btn { margin-top: 15px; }
     </style>
 </head>
 <body>
@@ -227,7 +174,7 @@
     <div class="saeule-links" aria-hidden="true"></div>
     <div class="saeule-rechts" aria-hidden="true"></div>
 
-    <h1>Circus Maximus: Lūdī Rōmānī</h1>
+    <h1 class="seiten-titel">Circus Maximus: Lūdī Rōmānī</h1>
     <div class="untertitel">
         Fahre im Uhrzeigersinn um die Spina! Zeitlimit: 5 Minuten.
     </div>
@@ -241,6 +188,7 @@
             <p style="font-size: 1.2rem; margin: 15px 0; max-width: 520px; line-height: 1.6;" id="end-msg">
                 Steuere das blaue Gespann (Factio Veneta) durch fehlerfreie Antworten um die Arena. Doch Vorsicht: Die rote KI (Factio Russata) nutzt jeden Fehler aus, um an dir vorbeizuziehen!
             </p>
+            <button class="nav-btn wiederholen" style="display:none;" id="btn-review">📚 Fehler wiederholen</button>
             <!-- onclick entfernt, wird via JavaScript sicher gebunden -->
             <div class="modus-wahl">
                 <button class="nav-btn" data-modus="mc">Rennen starten!</button>
@@ -265,7 +213,7 @@
         <!-- Arena -->
         <div class="circus-stadium">
             <svg class="svg-arena" viewBox="0 0 700 240">
-                <image href="assets/circus/background.png" x="0" y="0" width="700" height="240" preserveAspectRatio="xMidYMid slice"/>
+                <image href="assets/circus/background.jpg" x="0" y="0" width="700" height="240" preserveAspectRatio="xMidYMid slice"/>
 
                 <line x1="240" y1="55" x2="240" y2="185" stroke="#fff" stroke-width="4" stroke-dasharray="4,4"/>
 
@@ -319,6 +267,18 @@
         let currentCorrectAnswer = "";
         let currentVocabItem = null;
         let activePool = [];
+        // Hoechste gewaehlte Stufe. Sie entscheidet mit, was ein Wort bedeutet:
+        // contendere heisst ab Caesar "eilen", im Lehrgang "behaupten".
+        let maxSelectedLesson = 999;
+
+        /* Die feste zweite Runde nach dem Rennen: Was danebenging, kommt noch
+           einmal - EIN Durchgang, nicht so lange, bis es sitzt. Sie zaehlt NICHT
+           in den Vokabelkasten (Entscheidung des Fachlehrers); die
+           Achievement-Zaehler laufen weiter.
+           Im Kartenmodus gibt es sie nicht: Der hat kein Ende, sondern laeuft,
+           bis jemand zurueck ins Menue geht - es gaebe also keinen Moment, an
+           dem man die Fehler anbieten koennte. */
+        const wdh = LudiReview.neu();   // Buchfuehrung in review.js
 
         /* ============ DREI MODI ============
            'mc'         - das klassische Rennen mit vier Antworten, ohne Zeit je Karte
@@ -390,14 +350,18 @@
                     }
                     spielModus = knopf.getAttribute('data-modus');
                     denkzeitProKarte = parseFloat(knopf.getAttribute('data-denkzeit')) || 0;
-                    LessonFilter.show(globalVocabularyPool, function(filteredPool) {
+                    LessonFilter.show(globalVocabularyPool, function(filteredPool, selectedLessonNumbers) {
                         activePool = filteredPool;
+                        // Entscheidet mit, was ein Wort bedeutet - siehe bedeutung.js.
+                        maxSelectedLesson = selectedLessonNumbers && selectedLessonNumbers.length
+                                          ? Math.max.apply(null, selectedLessonNumbers) : 999;
                         startRace();
                         setTimeout(resizeArena, 100);
                     });
                 });
             });
 
+            document.getElementById('btn-review').addEventListener('click', startReview);
             document.getElementById('btn-aufdecken').addEventListener('click', deckeAuf);
             document.getElementById('btn-gewusst').addEventListener('click', function () { beurteileKarte(true); });
             document.getElementById('btn-nicht-gewusst').addEventListener('click', function () { beurteileKarte(false); });
@@ -429,6 +393,8 @@
             playerLaps = 0;
             aiLaps = 0;
             kartenZaehler = 0;
+            LudiReview.zuruecksetzen(wdh);
+            document.getElementById('btn-review').style.display = 'none';
 
             document.getElementById('end-screen').style.display = 'none';
             document.getElementById('back-menu-btn').style.display = 'inline-block';
@@ -536,8 +502,10 @@
             document.getElementById('svg-ai').setAttribute('transform', `translate(${aiCoords.x}, ${aiCoords.y}) rotate(${aiCoords.angle})`);
         }
 
-        function nextQuestion() {
-            if (spielModus !== 'karten' && timeLeft <= 0) return;
+        function nextQuestion(forced) {
+            // In der Wiederholung ist die Rennuhr laengst abgelaufen - die
+            // Sperre darf dort nicht greifen.
+            if (!LudiReview.laeuft(wdh) && spielModus !== 'karten' && timeLeft <= 0) return;
 
             stoppeKartenUhr();
 
@@ -545,13 +513,14 @@
             // sitzen, erscheinen häufiger. Circus war das einzige Vokabelspiel,
             // das stattdessen gleichverteilt gewürfelt hat - Kastell, Principia
             // und Issa nutzen weightedPick seit jeher.
-            const item = LudiProgress.weightedPick(activePool)
+            const item = forced
+                      || LudiProgress.weightedPick(activePool)
                       || activePool[Math.floor(Math.random() * activePool.length)];
             currentVocabItem = item;
 
             const categoryText = `🔮 Bedeutung — Wortart: ${translateType(item.type)}`;
             const questionText = `Was bedeutet das Wort „${item.latin}“?`;
-            currentCorrectAnswer = item.meaning;
+            currentCorrectAnswer = LudiBedeutung.fuer(item, maxSelectedLesson);
 
             if (spielModus === 'karten') {
                 zeigeKarte(item, categoryText, questionText);
@@ -560,15 +529,21 @@
             document.getElementById('options-grid').style.display = 'grid';
             document.getElementById('karten-steuerung').style.display = 'none';
 
-            let wrongPool = activePool
-                .filter(i => i.type === item.type && i.meaning !== currentCorrectAnswer)
-                .map(i => i.meaning);
-
-            wrongPool = [...new Set(wrongPool)].sort(() => Math.random() - 0.5).slice(0, 3);
-            while (wrongPool.length < 3) {
-                let fb = activePool[Math.floor(Math.random() * activePool.length)];
-                if (fb.meaning !== currentCorrectAnswer && !wrongPool.includes(fb.meaning)) wrongPool.push(fb.meaning);
-            }
+            /* Die falschen Antworten dürfen nicht AUCH richtig sein: Neben
+               „clāmāre - rufen, laut rufen" stand „rufen" (aus vocāre) als
+               falsch zur Wahl. Verglichen wurde nur der TEXT, nicht der Sinn.
+               Aus dem Unterricht gemeldet, Oktober 2026; die Begründung steht
+               in bedeutung.js. */
+            const alsText = v => LudiBedeutung.fuer(v, maxSelectedLesson);
+            /* Der ganze Weg zu den drei falschen Antworten steht in
+               bedeutung.js: Wortart zuerst, bei zu wenigen Artgenossen
+               Öffnung auf alles schon Bekannte, ein Platz bleibt der
+               gewählten Lektion reserviert. Ohne die Öffnung gäbe es in
+               Lektion 24 für ein Nomen nur VIER mögliche Antwortmengen -
+               genau so aus dem Unterricht gemeldet. Das ZIELWORT bleibt in
+               der Auswahl. */
+            const wrongPool = LudiBedeutung.waehleFalsche(
+                item, activePool, maxSelectedLesson, 3, alsText);
 
             const finalOptions = [currentCorrectAnswer, ...wrongPool].sort(() => Math.random() - 0.5);
 
@@ -582,7 +557,9 @@
                 btn.disabled = false;
             }
 
-            if (spielModus === 'wettkampf') starteKartenUhr();
+            // Keine Uhr in der Wiederholung: Dort geht es ums Nachschauen,
+            // nicht ums Tempo.
+            if (spielModus === 'wettkampf' && !LudiReview.laeuft(wdh)) starteKartenUhr();
         }
 
         /* ---------- Kartenmodus ----------
@@ -659,7 +636,11 @@
         function zeitAbgelaufen() {
             for (let i = 0; i < 4; i++) document.getElementById('opt' + i).disabled = true;
 
+            // Zu langsam zaehlt wie falsch - also auch fuer die Wiederholung.
+            // In der Wiederholung selbst laeuft keine Uhr, hier kann also nur
+            // das Rennen stehen.
             LudiProgress.recordVocabAttempt(currentVocabItem.latin, false);
+            LudiReview.merken(wdh, currentVocabItem);
             const kategorie = { noun: 'Substantiv', verb: 'Verb', adjective: 'Adjektiv' }[currentVocabItem.type];
             if (kategorie) LudiProgress.recordCategoryAttempt(kategorie, false);
 
@@ -688,8 +669,14 @@
             const selectedText = selectedButton.textContent.trim();
             const targetAnswer = currentCorrectAnswer.trim();
             const isCorrect = (selectedText === targetAnswer);
-            LudiProgress.recordVocabAttempt(currentVocabItem.latin, isCorrect);
+            // Die Wiederholungsrunde zaehlt nicht in den Vokabelkasten.
+            if (!LudiReview.laeuft(wdh)) LudiProgress.recordVocabAttempt(currentVocabItem.latin, isCorrect);
+            if (!isCorrect && !LudiReview.laeuft(wdh)) LudiReview.merken(wdh, currentVocabItem);
+            if (isCorrect && LudiReview.laeuft(wdh)) LudiReview.treffer(wdh);
 
+            // Der Zaehler laeuft in der Wiederholung weiter - Absicht, kein
+            // Vergessen: Trophaeen zaehlen Fleiss, der Vokabelkasten steuert
+            // die Auswahl.
             const wordTypeToCategory = { noun: 'Substantiv', verb: 'Verb', adjective: 'Adjektiv' };
             const category = wordTypeToCategory[currentVocabItem.type];
             if (category) {
@@ -699,10 +686,13 @@
 
             if (isCorrect) {
                 selectedButton.classList.add('correct');
-                playerProgress += 10; 
-                if (playerProgress >= 100) {
-                    playerLaps++;
-                    playerProgress -= 100;
+                // Das Rennen ist vorbei - in der Wiederholung faehrt niemand mehr.
+                if (!LudiReview.laeuft(wdh)) {
+                    playerProgress += 10;
+                    if (playerProgress >= 100) {
+                        playerLaps++;
+                        playerProgress -= 100;
+                    }
                 }
             } else {
                 selectedButton.classList.add('wrong');
@@ -712,10 +702,12 @@
                     }
                 }
                 
-                aiProgress += 15; 
-                if (aiProgress >= 100) {
-                    aiLaps++;
-                    aiProgress -= 100;
+                if (!LudiReview.laeuft(wdh)) {
+                    aiProgress += 15;
+                    if (aiProgress >= 100) {
+                        aiLaps++;
+                        aiProgress -= 100;
+                    }
                 }
             }
 
@@ -723,10 +715,43 @@
             updatePositions();
 
             setTimeout(() => {
-                if (timeLeft > 0) {
+                if (LudiReview.laeuft(wdh)) {
+                    const naechsteRunde = LudiReview.naechste(wdh);
+                    if (naechsteRunde) nextQuestion(naechsteRunde);
+                    else endReview();
+                } else if (timeLeft > 0) {
                     nextQuestion();
                 }
             }, 1200);
+        }
+
+        /* Feste zweite Runde: EIN Durchgang durch die Fehler, dann Schluss.
+           Ohne Uhr, ohne Gegner - das Rennen ist gelaufen. */
+        function startReview() {
+            const ersteRunde = LudiReview.start(wdh);
+
+            if (timerInterval) clearInterval(timerInterval);
+            stoppeKartenUhr();
+            document.getElementById('karten-uhr').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'none';
+
+            nextQuestion(ersteRunde);
+        }
+
+        function endReview() {
+            const bilanz = LudiReview.beenden(wdh);
+            stoppeKartenUhr();
+
+            const overlay = document.getElementById('end-screen');
+            const title = document.getElementById('end-title');
+            const msg = document.getElementById('end-msg');
+
+            document.getElementById('btn-review').style.display = 'none';
+            title.innerText = "📚 WIEDERHOLUNG GESCHAFFT!";
+            title.style.color = "var(--pompeji)";
+            msg.innerHTML =
+                `Du hast alle <strong>${bilanz.gesamt}</strong> zuvor falschen Wörter nochmal angeschaut und dabei <strong>${bilanz.richtig}</strong> davon jetzt gewusst.<br><br>Was wieder daneben ging, bleibt in deinem Vokabelkasten auf Rot und kommt beim nächsten Rennen häufiger dran.`;
+            overlay.style.display = 'flex';
         }
 
         function translateType(type) {
@@ -745,6 +770,11 @@
             const msg = document.getElementById('end-msg');
 
             LudiProgress.saveGameResult('circus', playerLaps, null);
+
+            const reviewBtn = document.getElementById('btn-review');
+            reviewBtn.style.display = LudiReview.anzahl(wdh) ? 'inline-block' : 'none';
+            if (LudiReview.anzahl(wdh)) reviewBtn.innerText =
+                `📚 ${LudiReview.anzahl(wdh)} ${LudiReview.anzahl(wdh) === 1 ? 'Wort' : 'Wörter'} wiederholen`;
 
             overlay.style.display = 'flex';
             title.innerText = "⏱️ FINIS SPATIĪ!";

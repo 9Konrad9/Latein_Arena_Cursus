@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Arcus - Der AcI-Bogen</title>
+    <script src="fehlerbanner.js"></script>
     <script src="vocabulary.js"></script>
     <script src="progress.js"></script>
+    <script src="review.js"></script>
     <script src="achievementToast.js"></script>
     <script src="lessonFilter.js"></script>
     <script src="nounEngine.js"></script>
@@ -30,33 +32,11 @@
             padding: 15px;
         }
 
-        h1 {
-            color: var(--pompeji);
-            font-family: var(--font-display);
-            text-transform: uppercase;
-            font-size: 1.8rem;
-            margin-bottom: 5px;
-            text-align: center;
-            letter-spacing: 2px;
-            text-shadow: 2px 2px 4px rgba(80, 60, 30, 0.22);
-        }
-        .subtitle { font-family: var(--font-display); font-style: italic; color: var(--ink-soft); margin-bottom: 15px; text-align: center; }
-
         .game-container {
-            width: 100%;
             max-width: 700px;
-            background: var(--putz);
-            border: 4px solid var(--bronze);
-            border-radius: 12px;
-            padding: 25px;
-            box-shadow: 0 8px 25px rgba(80, 60, 30, 0.22);
-            position: relative;
-            min-height: 500px;
-            display: flex;
-            flex-direction: column;
+            min-height: 500px;   /* der Bogen braucht Bauhoehe */
         }
 
-        .start-screen { text-align: center; padding: 10px; }
         .notice-box em { color: var(--ink); }
 
 
@@ -153,6 +133,11 @@
         .latin-word:hover { background: rgba(128,0,0,0.10); }
         .latin-word.found-aciSub { background: #6f3487; color: #fff; cursor: default; }
         .latin-word.found-aciInf { background: #1f5f89; color: #fff; cursor: default; }
+        /* Dieselben zwei Farben wie beim AcI - es sind dieselben zwei Pfeiler.
+           Gemessen im Browser: weiss auf #6f3487 ergibt 8,34, auf #1f5f89
+           6,87 - beides deutlich ueber den 4,5 fuer Fliesstext. */
+        .latin-word.found-partizip { background: #6f3487; color: #fff; cursor: default; }
+        .latin-word.found-bezug    { background: #1f5f89; color: #fff; cursor: default; }
         .latin-word.rest { color: #6f6049; cursor: default; /* kontrast-ok: 5,03 auf dem Pergament #f6e8cb, nicht auf dem Wandgrund */ }
         .latin-word.wrong-flash { background: var(--falsch); color: #fff; }
 
@@ -188,6 +173,19 @@
         }
         .time-btn:not(:disabled):active { transform: translateY(2px); }
         .time-btn small { display: block; font-family: var(--font-body); font-weight: normal; font-size: 0.72rem; color: #4a3a26; margin-top: 3px; text-shadow: none; }
+        /* Die Modusknoepfe tragen eine zweite Zeile. Ohne diese Regel laeuft
+           das <small> INLINE mit, und weil .start-btn text-transform:
+           uppercase traegt, stand dort 'ACISUBJEKTSAKKUSATIV UND INFINITIV'.
+           Im Browser gesehen, nicht gerechnet - der Test prueft Mechanik,
+           kein Layout. Geaendert wird nur Schriftbild und Umbruch; Farbe und
+           Rand des Knopfes bleiben dem Theme (siehe pruefe-theme.js). */
+        .start-btn small {
+            display: block; margin-top: 4px;
+            font-family: var(--font-body); font-weight: normal;
+            font-size: 0.74rem; letter-spacing: 0; text-transform: none;
+            opacity: 0.88;
+        }
+
         .time-btn.correct { border-image-source: url('assets/ui/plaque-richtig.png'); }
         .time-btn.wrong { border-image-source: url('assets/ui/plaque-falsch.png'); }
 
@@ -195,17 +193,12 @@
         /* Der Schleier deckt die Karte zu, der Bogen liegt darüber (z-index 11):
            Sonst verschwände genau in dem Moment, in dem er fertig ist, das
            Bauwerk hinter der Erklärung. Der Text setzt sich deshalb nach unten ab. */
-        .feedback-overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(244, 236, 219, 0.96); border-radius: 12px;
-            display: none; flex-direction: column; align-items: center; justify-content: flex-end;
-            padding: 25px; text-align: center; z-index: 10;
-        }
-        .feedback-title { font-family: var(--font-display); font-size: 1.7rem; margin-bottom: 15px; }
-        .feedback-explanation { font-size: 1.05rem; line-height: 1.55; margin-bottom: 25px; max-width: 520px; }
-        .feedback-explanation strong { color: var(--pompeji); }
 
         .end-treasury-grid { font-size: 1rem; color: var(--ink-soft); line-height: 1.7; }
+        /* Der Bogen steht oben im Bild - die Rueckmeldung sitzt deshalb
+           unten, statt mittig darueber zu liegen. */
+        .feedback-overlay { justify-content: flex-end; }
+
     </style>
 </head>
 <body>
@@ -215,8 +208,8 @@
     <div class="saeule-links" aria-hidden="true"></div>
     <div class="saeule-rechts" aria-hidden="true"></div>
 
-    <h1>🏛️ Arcus</h1>
-    <div class="subtitle">Der AcI-Bogen</div>
+    <h1 class="seiten-titel">🏛️ Arcus</h1>
+    <div class="seiten-untertitel" id="seiten-untertitel">Der AcI-Bogen</div>
 
     <div class="trenner" aria-hidden="true"></div>
 
@@ -226,13 +219,18 @@
         <div id="start-screen" class="start-screen">
             <div class="notice-box">
                 <h3>🏛️ Der Auftrag</h3>
-                <p>Ein <strong>AcI</strong> trägt sich selbst — wie ein römischer Bogen. Er braucht zwei Pfeiler:</p>
-                <p style="margin-top:10px;"><span class="step">1</span> den <strong>Subjektsakkusativ</strong> — er steht im Akkusativ, ist aber <em>kein Objekt</em>, sondern das Subjekt des AcI.</p>
-                <p style="margin-top:6px;"><span class="step">2</span> den <strong>Infinitiv</strong> — das Prädikat des AcI.</p>
-                <p style="margin-top:10px;">Ab Lektion 14 kommt der <strong>Schlussstein</strong> dazu: Ist die Handlung <em>gleichzeitig</em> oder <em>vorzeitig</em>?</p>
-                <p style="margin-top:10px; color: var(--ink-soft); font-size:0.92rem;">Der AcI wird in Lektion 9 eingeführt — wähle also mindestens Lektion 9 mit aus.</p>
+                <p>Eine satzwertige Konstruktion trägt sich selbst — wie ein römischer Bogen.
+                   Sie braucht <strong>zwei Pfeiler</strong>, und ab einer gewissen Lektion kommt
+                   der <strong>Schlussstein</strong> dazu: das Zeitverhältnis.</p>
+                <p style="margin-top:10px; color: var(--ink-soft); font-size:0.92rem;">
+                   Jeder Modus braucht seine Lektion: AcI ab 8, Participium coniunctum ab 18,
+                   Ablativus absolutus ab 22. Wähle sie mit aus.</p>
             </div>
-            <button class="start-btn" id="btn-start">Bogen bauen</button>
+
+            <button class="start-btn" id="btn-aci">AcI<small>Subjektsakkusativ und Infinitiv — ab L8</small></button>
+            <button class="start-btn" id="btn-pc" style="margin-top:10px;">Participium coniunctum<small>Partizip und sein Bezugswort im Satz — ab L18</small></button>
+            <button class="start-btn" id="btn-ablabs" style="margin-top:10px;">Ablativus absolutus<small>Partizip und ein Bezugswort, das NICHT im Satz steht — ab L22</small></button>
+            <button class="start-btn" id="btn-gemischt" style="margin-top:10px;">Gemischt: PC oder Abl. abs.?<small>Erst einordnen, dann belegen — ab L22</small></button>
         </div>
 
         <!-- SPIEL -->
@@ -249,6 +247,7 @@
                     <img class="arch-teil links"   id="arch-left"  src="assets/ui/bogen.png" alt="">
                     <img class="arch-teil rechts"  id="arch-right" src="assets/ui/bogen.png" alt="">
                     <img class="arch-teil schluss" id="arch-key"   src="assets/ui/bogen.png" alt="">
+                    <!-- Beschriftung je Modus, siehe MODI im Skript -->
                     <span class="arch-label" id="lbl-left">Akkusativ</span>
                     <span class="arch-label" id="lbl-right">Infinitiv</span>
                 </div>
@@ -259,8 +258,14 @@
             <div class="instruction-line" id="instruction"></div>
 
             <div class="time-choice" id="time-choice">
-                <button class="time-btn" id="btn-gleichzeitig">gleichzeitig<small>Infinitiv Präsens</small></button>
-                <button class="time-btn" id="btn-vorzeitig">vorzeitig<small>Infinitiv Perfekt</small></button>
+                <button class="time-btn" id="btn-gleichzeitig">gleichzeitig<small id="hint-gleichzeitig">Infinitiv Präsens</small></button>
+                <button class="time-btn" id="btn-vorzeitig">vorzeitig<small id="hint-vorzeitig">Infinitiv Perfekt</small></button>
+            </div>
+
+            <!-- Nur im gemischten Modus: erst einordnen, dann belegen. -->
+            <div class="time-choice" id="art-choice" style="display:none;">
+                <button class="time-btn" id="btn-wahl-pc">Participium coniunctum<small>Das Bezugswort ist ein Satzglied</small></button>
+                <button class="time-btn" id="btn-wahl-ablabs">Ablativus absolutus<small>Das Bezugswort steht für sich</small></button>
             </div>
         </div>
 
@@ -268,7 +273,7 @@
         <div id="end-box" class="start-screen" style="display:none;">
             <h2 style="font-family: var(--font-display); color: var(--pompeji); margin-bottom: 12px;" id="end-title">Bogen vollendet!</h2>
             <div class="notice-box"><div class="end-treasury-grid" id="end-summary"></div></div>
-            <button class="start-btn" id="btn-review" style="display:none; margin-bottom:12px;">Fehler wiederholen</button>
+            <button class="start-btn wiederholen" id="btn-review" style="display:none; margin-bottom:12px;">Fehler wiederholen</button>
             <br>
             <button class="start-btn" id="btn-again">Noch einmal</button>
             <p style="margin-top:16px;"><a href="index.html" style="color:var(--pompeji);">← Zum Hauptmenü</a></p>
@@ -286,10 +291,58 @@
 <script>
     // Schritt → Achievement-Kategorie (siehe CATEGORY_META in progress.js)
     const STEP_CATEGORY = {
-        aciSub: 'Subjektsakkusativ',
-        aciInf: 'AcI-Infinitiv',
-        zeit:   'Zeitverhältnis'
+        aciSub:    'Subjektsakkusativ',
+        aciInf:    'AcI-Infinitiv',
+        partizip:  'Partizip',
+        bezug:     'Bezugswort',
+        einordnen: 'Partizipialkonstruktion',
+        zeit:      'Zeitverhältnis'
     };
+
+    /* Die vier Modi. Alles, was sie unterscheidet, steht hier - der Rest der
+       Mechanik ist derselbe: zwei Pfeiler, dann der Schlussstein.
+
+       `lektion` kommt aus den Engines, nicht aus einer Zahl an dieser Stelle:
+       Zwei Stellen mit derselben Zahl driften auseinander. */
+    const MODI = {
+        aci: {
+            titel: 'Der AcI-Bogen',
+            lektion: () => SentenceEngine.ACI_LESSON,
+            schritte: ['aciSub', 'aciInf'],
+            label: ['Akkusativ', 'Infinitiv'],
+            baue: () => SentenceEngine.buildAcI({ nounPool, verbPool, maxLesson: maxSelectedLesson })
+        },
+        pc: {
+            titel: 'Das Participium coniunctum',
+            lektion: () => SentenceEngine.PC_LESSON,
+            schritte: ['partizip', 'bezug'],
+            label: ['Partizip', 'Bezugswort'],
+            baue: () => SentenceEngine.buildParticipium(
+                { nounPool, verbPool, maxLesson: maxSelectedLesson, variante: 'pc' })
+        },
+        ablabs: {
+            titel: 'Der Ablativus absolutus',
+            lektion: () => SentenceEngine.ABL_ABS_LESSON,
+            schritte: ['partizip', 'bezug'],
+            label: ['Partizip', 'Bezugswort'],
+            baue: () => SentenceEngine.buildParticipium(
+                { nounPool, verbPool, maxLesson: maxSelectedLesson, variante: 'ablabs' })
+        },
+        gemischt: {
+            titel: 'PC oder Ablativus absolutus?',
+            lektion: () => SentenceEngine.ABL_ABS_LESSON,
+            /* Erst einordnen, dann belegen (Entscheidung des Fachlehrers):
+               So wird die Entscheidung bewusst getroffen - und bei einem
+               Fehlgriff sieht man am Bezugswort, woran man es hätte merken
+               können. */
+            schritte: ['einordnen', 'partizip', 'bezug'],
+            label: ['Partizip', 'Bezugswort'],
+            baue: () => SentenceEngine.buildParticipium(
+                { nounPool, verbPool, maxLesson: maxSelectedLesson })
+        }
+    };
+
+    let modus = 'aci';
 
     let activePool = [];
     let nounPool = [];
@@ -305,14 +358,16 @@
     let roundHadError = false;
     let locked = false;
 
-    let missedItems = [];
-    let isReviewMode = false;
-    let reviewQueue = [];
-    let reviewIdx = 0;
-    let reviewCorrectCount = 0;
+    const wdh = LudiReview.neu();   // Buchfuehrung in review.js
 
     window.onload = function () {
-        document.getElementById('btn-start').addEventListener('click', promptLessonsAndStart);
+        ['aci', 'pc', 'ablabs', 'gemischt'].forEach(m => {
+            document.getElementById('btn-' + m).addEventListener('click', () => {
+                modus = m; promptLessonsAndStart();
+            });
+        });
+        document.getElementById('btn-wahl-pc').addEventListener('click', () => chooseArt('pc'));
+        document.getElementById('btn-wahl-ablabs').addEventListener('click', () => chooseArt('ablabs'));
         document.getElementById('btn-next').addEventListener('click', onNextClicked);
         document.getElementById('btn-again').addEventListener('click', promptLessonsAndStart);
         document.getElementById('btn-review').addEventListener('click', startReview);
@@ -346,11 +401,29 @@
     }
 
     function startGame() {
+        /* Vorher ablehnen statt mittendrin stehenzubleiben - dasselbe Muster
+           wie startDefense() im Kastell und startGame() in ViaRomana. Die
+           Zahlen kommen aus der Engine. */
+        const noetig = MODI[modus].lektion();
+        if (maxSelectedLesson < noetig) {
+            alert(MODI[modus].titel + ' wird in Lektion ' + noetig + ' eingeführt.\n\n' +
+                  'Du hast bis Lektion ' + maxSelectedLesson + ' gewählt. ' +
+                  'Bitte wähle Lektion ' + noetig + ' mit aus.');
+            return;
+        }
+        /* Und eine Probe: Lässt sich überhaupt ein Satz bauen? In kleinen
+           Lektionsauswahlen fehlen sonst die passenden Verben oder Nomen. */
+        if (!buildRound()) {
+            alert('Mit dieser Auswahl ließ sich kein Satz bilden.\n\n' +
+                  'Bitte wähle weitere Lektionen mit aus.');
+            return;
+        }
+
         roundIdx = 0;
         correctCount = 0;
-        missedItems = [];
-        isReviewMode = false;
+        LudiReview.zuruecksetzen(wdh);
 
+        document.getElementById('seiten-untertitel').textContent = MODI[modus].titel;
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('end-box').style.display = 'none';
         document.getElementById('game-box').style.display = 'flex';
@@ -360,31 +433,50 @@
 
     function buildRound() {
         for (let versuch = 0; versuch < 10; versuch++) {
-            const s = SentenceEngine.buildAcI({ nounPool, verbPool, maxLesson: maxSelectedLesson });
+            const s = MODI[modus].baue();
             if (s) return s;
         }
         return null;
+    }
+
+    /* Index des Partizips und seines Bezugsworts. Daran - und NUR daran -
+       unterscheiden sich PC und Abl. abs.: Zeigt head auf ein Satzglied des
+       Hauptsatzes oder auf das eigene ablAbsSub? */
+    function partizipIdx() {
+        return currentRound.tokens.findIndex(t => t.role === 'partizip');
+    }
+    function bezugIdx() {
+        const p = partizipIdx();
+        return p === -1 ? -1 : currentRound.tokens[p].head;
     }
 
     function showRound(forced) {
         currentRound = forced || buildRound();
         if (!currentRound) { alert('Es ließ sich kein Satz bilden. Bitte wähle weitere Lektionen mit aus.'); return; }
 
-        currentStep = 'aciSub';
+        currentStep = MODI[modus].schritte[0];
         stepHadError = false;
         roundHadError = false;
         locked = false;
+        document.getElementById('lbl-left').textContent  = MODI[modus].label[0];
+        document.getElementById('lbl-right').textContent = MODI[modus].label[1];
 
-        document.getElementById('round-number').innerText = isReviewMode
-            ? 'WIEDERHOLUNG ' + (reviewIdx + 1) + ' VON ' + reviewQueue.length
+        document.getElementById('round-number').innerText = LudiReview.laeuft(wdh)
+            ? 'WIEDERHOLUNG ' + (LudiReview.fortschritt(wdh).nummer) + ' VON ' + LudiReview.fortschritt(wdh).gesamt
             : 'SATZ ' + (roundIdx + 1) + ' VON ' + totalRounds;
         document.getElementById('progress-bar').style.width =
-            (isReviewMode ? (reviewIdx / reviewQueue.length) : (roundIdx / totalRounds)) * 100 + '%';
+            (LudiReview.laeuft(wdh) ? ((LudiReview.fortschritt(wdh).nummer - 1) / LudiReview.fortschritt(wdh).gesamt) : (roundIdx / totalRounds)) * 100 + '%';
 
         resetArch();
         renderSentence();
         updateInstruction();
         document.getElementById('time-choice').style.display = 'none';
+        document.getElementById('art-choice').style.display =
+            currentStep === 'einordnen' ? 'flex' : 'none';
+        ['btn-wahl-pc', 'btn-wahl-ablabs'].forEach(id => {
+            const b = document.getElementById(id);
+            b.disabled = false; b.className = 'time-btn';
+        });
     }
 
     // Den Bogenlauf trägt jetzt das Bild selbst - es gibt nur noch die drei
@@ -408,9 +500,14 @@
     }
 
     // Ist das Zeitverhältnis in dieser Lektionsspanne überhaupt eine Frage?
-    // Vor L14 gibt es nur den Infinitiv Präsens, also nur Gleichzeitigkeit.
+    // Vor L10 gibt es nur den Infinitiv Präsens, also nur Gleichzeitigkeit.
     function zeitIstFrage() {
-        return VerbEngine.isInfinitiveKnown('Perfekt', 'Aktiv', maxSelectedLesson);
+        if (modus === 'aci') return VerbEngine.isInfinitiveKnown('Perfekt', 'Aktiv', maxSelectedLesson);
+        /* Beim Partizip ist es erst eine Frage, wenn es BEIDE Arten gibt:
+           Bis L19 gibt es nur das PPP, und das ist immer vorzeitig - danach
+           zu fragen hiesse, eine Frage zu stellen, die nur eine Antwort hat.
+           Die Zahl kommt aus der Engine, nicht von hier. */
+        return VerbEngine.isPPAKnown(maxSelectedLesson);
     }
 
     function updateInstruction() {
@@ -419,8 +516,38 @@
             el.innerHTML = 'Welches Wort ist der <strong>Subjektsakkusativ</strong>?<small>Es steht im Akkusativ — aber es ist kein Objekt.</small>';
         } else if (currentStep === 'aciInf') {
             el.innerHTML = 'Und welches Wort ist der <strong>Infinitiv</strong>?<small>Das Prädikat des AcI.</small>';
+        } else if (currentStep === 'einordnen') {
+            el.innerHTML = 'Steht hier ein <strong>Participium coniunctum</strong> oder ein <strong>Ablativus absolutus</strong>?<small>Die Frage ist nur: Spielt das Bezugswort des Partizips im Satz eine Rolle?</small>';
+        } else if (currentStep === 'partizip') {
+            el.innerHTML = 'Welches Wort ist das <strong>Partizip</strong>?<small>Es endet auf -us/-a/-um oder auf -ns.</small>';
+        } else if (currentStep === 'bezug') {
+            el.innerHTML = 'Und welches Wort ist sein <strong>Bezugswort</strong>?<small>Es stimmt mit dem Partizip in Kasus, Numerus und Genus überein.</small>';
         } else if (currentStep === 'zeit') {
-            el.innerHTML = 'Ist die Handlung des AcI <strong>gleichzeitig</strong> oder <strong>vorzeitig</strong>?<small>Schau auf die Form des Infinitivs.</small>';
+            el.innerHTML = modus === 'aci'
+                ? 'Ist die Handlung des AcI <strong>gleichzeitig</strong> oder <strong>vorzeitig</strong>?<small>Schau auf die Form des Infinitivs.</small>'
+                : 'Ist die Handlung des Partizips <strong>gleichzeitig</strong> oder <strong>vorzeitig</strong>?<small>Schau auf die Form des Partizips.</small>';
+        }
+    }
+
+    /* Welcher Index ist in diesem Schritt der richtige?
+       Beim AcI ist das eine ROLLE, beim Partizip nicht: Das Bezugswort hat
+       keine eigene Rolle, es ist das, worauf head zeigt. Deshalb entscheidet
+       hier eine Funktion und nicht ein Rollenvergleich. */
+    function istTreffer(idx) {
+        if (currentStep === 'bezug') return idx === bezugIdx();
+        return currentRound.tokens[idx].role === currentStep;
+    }
+
+    /* Was nach einem Treffer aufleuchtet. Beim Bezugswort genau DAS Wort,
+       nicht alle seiner Rolle: Im Hauptsatz kann noch ein zweites Subjekt
+       stehen, und markiert gehört nur das, worauf das Partizip zeigt. */
+    function markiereTreffer(idx) {
+        if (currentStep === 'bezug') {
+            const sp = document.querySelector('.latin-word[data-idx="' + idx + '"]');
+            sp.classList.add('found-bezug');
+            sp.style.cursor = 'default';
+        } else {
+            markiere(currentStep);
         }
     }
 
@@ -433,27 +560,36 @@
         });
     }
 
+    const WORT_SCHRITTE = ['aciSub', 'aciInf', 'partizip', 'bezug'];
+
     function handleWordClick(idx) {
-        if (locked || (currentStep !== 'aciSub' && currentStep !== 'aciInf')) return;
+        if (locked || WORT_SCHRITTE.indexOf(currentStep) === -1) return;
 
-        const token = currentRound.tokens[idx];
         const span = document.querySelector('.latin-word[data-idx="' + idx + '"]');
+        const schritte = MODI[modus].schritte;
+        const pos = schritte.indexOf(currentStep);
+        const ersterPfeiler = pos === schritte.length - 2;
 
-        if (token.role === currentStep) {
+        if (istTreffer(idx)) {
             melde(STEP_CATEGORY[currentStep], !stepHadError);
             stepHadError = false;
 
-            markiere(currentStep);
-            document.getElementById(currentStep === 'aciSub' ? 'arch-left' : 'arch-right').classList.add('set');
-            document.getElementById(currentStep === 'aciSub' ? 'lbl-left' : 'lbl-right').classList.add('set');
+            markiereTreffer(idx);
+            document.getElementById(ersterPfeiler ? 'arch-left' : 'arch-right').classList.add('set');
+            document.getElementById(ersterPfeiler ? 'lbl-left' : 'lbl-right').classList.add('set');
 
-            if (currentStep === 'aciSub') {
-                currentStep = 'aciInf';
+            if (ersterPfeiler) {
+                currentStep = schritte[pos + 1];
                 updateInstruction();
             } else {
-                // Beide Pfeiler stehen - es fehlt nur noch der Schlussstein
+                // Beide Pfeiler stehen - es fehlt nur noch der Schlussstein.
+                // Abgeblendet wird alles, was WEDER Pfeiler ist: beim AcI der
+                // Hauptsatz, beim Partizip alles ausser Partizip und Bezugswort.
+                const pfeiler = modus === 'aci'
+                    ? currentRound.tokens.map((t, i) => (t.role === 'aciSub' || t.role === 'aciInf') ? i : -1)
+                    : [partizipIdx(), bezugIdx()];
                 currentRound.tokens.forEach((t, i) => {
-                    if (t.role === 'sub' || t.role === 'praed') {
+                    if (pfeiler.indexOf(i) === -1) {
                         document.querySelector('.latin-word[data-idx="' + i + '"]').classList.add('rest');
                     }
                 });
@@ -461,6 +597,12 @@
                 if (zeitIstFrage()) {
                     currentStep = 'zeit';
                     updateInstruction();
+                    /* Der Hinweis unter dem Knopf nennt die FORM, an der man
+                       es sieht - und die ist je Modus eine andere. */
+                    document.getElementById('hint-gleichzeitig').textContent =
+                        modus === 'aci' ? 'Infinitiv Präsens' : 'PPA (-ns)';
+                    document.getElementById('hint-vorzeitig').textContent =
+                        modus === 'aci' ? 'Infinitiv Perfekt' : 'PPP (-us/-a/-um)';
                     document.getElementById('time-choice').style.display = 'flex';
                     document.getElementById('btn-gleichzeitig').disabled = false;
                     document.getElementById('btn-vorzeitig').disabled = false;
@@ -479,25 +621,63 @@
         }
     }
 
+    /* Der gemischte Modus: erst einordnen, dann belegen.
+       Entschieden wird an dem, woran es auch im Text zu entscheiden ist -
+       ob das Bezugswort des Partizips ein Satzglied des Hauptsatzes ist.
+       Die Antwort steht im Satz selbst (variante), nicht in einer zweiten
+       Herleitung hier. */
+    function chooseArt(wahl) {
+        if (locked || currentStep !== 'einordnen') return;
+        const richtig = (wahl === currentRound.variante);
+        if (!richtig) { roundHadError = true; stepHadError = true; }
+        melde(STEP_CATEGORY.einordnen, richtig);
+
+        document.getElementById('btn-wahl-' + wahl).classList.add(richtig ? 'correct' : 'wrong');
+        if (!richtig) document.getElementById('btn-wahl-' + currentRound.variante).classList.add('correct');
+        ['btn-wahl-pc', 'btn-wahl-ablabs'].forEach(id => document.getElementById(id).disabled = true);
+
+        /* Auch bei einem Fehlgriff geht es weiter zu den Pfeilern: Dort
+           sieht man am Bezugswort, woran man es haette merken koennen. */
+        setTimeout(function () {
+            document.getElementById('art-choice').style.display = 'none';
+            currentStep = MODI[modus].schritte[1];
+            stepHadError = false;
+            updateInstruction();
+        }, richtig ? 450 : 1100);
+    }
+
     function chooseTime(wahl) {
         if (locked || currentStep !== 'zeit') return;
         locked = true;
         document.getElementById('btn-gleichzeitig').disabled = true;
         document.getElementById('btn-vorzeitig').disabled = true;
 
-        const richtig = (wahl === currentRound.zeitverhaeltnis);
+        /* Der AcI nennt es zeitverhaeltnis, die Partizipien zeit - beide
+           sagen dasselbe. */
+        const soll = currentRound.zeitverhaeltnis || currentRound.zeit;
+        const richtig = (wahl === soll);
         if (!richtig) roundHadError = true;
         melde(STEP_CATEGORY.zeit, richtig);
 
         document.getElementById('btn-' + wahl).classList.add(richtig ? 'correct' : 'wrong');
-        if (!richtig) document.getElementById('btn-' + currentRound.zeitverhaeltnis).classList.add('correct');
+        if (!richtig) document.getElementById('btn-' + soll).classList.add('correct');
         if (richtig) document.getElementById('arch-key').classList.add('set');
 
         setTimeout(finishRound, richtig ? 350 : 850);
     }
 
     function melde(kategorie, richtig) {
-        LudiProgress.recordVocabAttempt(currentRound.infLemma, richtig);
+        // Die Wiederholungsrunde zaehlt NICHT in den Vokabelkasten.
+        // Entscheidung des Fachlehrers: Wer ein Wort erst im zweiten Anlauf
+        // und mit der Antwort noch im Kopf trifft, hat es nicht gekonnt -
+        // sonst ginge der Fortschritt zu schnell.
+        if (!LudiReview.laeuft(wdh)) LudiProgress.recordVocabAttempt(currentRound.infLemma, richtig);
+        // Die Achievement-Zaehler laufen in der Wiederholung WEITER - anders als
+        // der Vokabelkasten eine Zeile darueber. Das ist Absicht, kein Vergessen
+        // (Entscheidung des Fachlehrers): Der Kasten steuert, welches Wort wie oft
+        // drankommt - da waere ein Treffer mit der Antwort im Kopf irrefuehrend.
+        // Die Trophaeen zaehlen Fleiss, und wer seine Fehler nochmal durchgeht,
+        // hat den Fleiss aufgebracht.
         const unlock = LudiProgress.recordCategoryAttempt(kategorie, richtig);
         if (unlock) AchievementToast.show(unlock);
     }
@@ -506,11 +686,11 @@
         locked = true;
         currentStep = 'done';
 
-        if (isReviewMode) {
-            if (!roundHadError) reviewCorrectCount++;
+        if (LudiReview.laeuft(wdh)) {
+            if (!roundHadError) LudiReview.treffer(wdh);
         } else {
             if (!roundHadError) correctCount++;
-            else missedItems.push(currentRound);
+            else LudiReview.merken(wdh, currentRound);
         }
 
         const box = document.getElementById('feedback-box');
@@ -523,10 +703,10 @@
     function onNextClicked() {
         document.getElementById('feedback-box').style.display = 'none';
 
-        if (isReviewMode) {
-            reviewIdx++;
-            if (reviewIdx >= reviewQueue.length) endReview();
-            else showRound(reviewQueue[reviewIdx]);
+        if (LudiReview.laeuft(wdh)) {
+            const naechsteRunde = LudiReview.naechste(wdh);
+            if (!naechsteRunde) endReview();
+            else showRound(naechsteRunde);
             return;
         }
 
@@ -543,29 +723,26 @@
         LudiProgress.saveGameResult('arcus', correctCount, totalRounds);
 
         let text = '<strong>' + correctCount + ' von ' + totalRounds + '</strong> Bögen ohne Fehler gebaut.';
-        if (missedItems.length) text += '<br><br>' + missedItems.length + ' Satz/Sätze bereiteten Mühe.';
+        if (LudiReview.anzahl(wdh)) text += '<br><br>' + LudiReview.anzahl(wdh) + ' Satz/Sätze bereiteten Mühe.';
         document.getElementById('end-summary').innerHTML = text;
-        document.getElementById('btn-review').style.display = missedItems.length ? 'inline-block' : 'none';
+        document.getElementById('btn-review').style.display = LudiReview.anzahl(wdh) ? 'inline-block' : 'none';
     }
 
     function startReview() {
-        reviewQueue = missedItems.slice();
-        reviewIdx = 0;
-        reviewCorrectCount = 0;
-        isReviewMode = true;
+        const ersteRunde = LudiReview.start(wdh);
 
         document.getElementById('end-box').style.display = 'none';
         document.getElementById('game-box').style.display = 'flex';
-        showRound(reviewQueue[0]);
+        showRound(ersteRunde);
     }
 
     function endReview() {
-        isReviewMode = false;
+        const bilanz = LudiReview.beenden(wdh);
         document.getElementById('game-box').style.display = 'none';
         document.getElementById('end-box').style.display = 'block';
         document.getElementById('end-title').innerText = 'Wiederholung beendet';
         document.getElementById('end-summary').innerHTML =
-            'In der Wiederholung <strong>' + reviewCorrectCount + ' von ' + reviewQueue.length + '</strong> fehlerfrei.';
+            'In der Wiederholung <strong>' + bilanz.richtig + ' von ' + bilanz.gesamt + '</strong> fehlerfrei.';
         document.getElementById('btn-review').style.display = 'none';
     }
 </script>
